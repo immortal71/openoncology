@@ -3,18 +3,18 @@ import { notFound } from "next/navigation";
 import { LenisScroll } from "@/components/marketing/lenis-scroll";
 import { AtlasHome } from "@/components/atlas/atlas-home";
 import { atlasSans } from "@/lib/atlas-font";
-import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
-import { buildCase } from "@/lib/workspace";
+import { DEMO_ID } from "@/lib/demo-data";
+import { featuredCase } from "@/lib/featured-case";
 
 export const metadata: Metadata = { title: "Evidence Atlas | OpenOncology", robots: { index: false, follow: false } };
 
-const CASE_HREF = "/lab/results";
+const CASE_HREF = `/results/${DEMO_ID}`;
 const KRAS_G12C_ROW: Record<string, { label: string; value: string }> = { "KRAS G12C": { label: "VCF row · GRCh38", value: "chr12 25245351 C>A" } };
 
 export default function AtlasPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
-  const ws = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
+  const ws = featuredCase;
   const list = ws.candidates.filter((c) => c.tier === "fda_approved");
   const top = list[0] ?? ws.candidates[0];
   const lead = ws.lead;
@@ -50,8 +50,8 @@ export default function AtlasPage() {
             evidence: `${levelLabel} · matched on ${top?.matched.join(", ") ?? ""}`,
             checks: [
               { k: "Shortlist", v: list.map((c) => c.name).join(", "), focus: true },
-              { k: "Gaps attached", v: `${ws.gaps.length} items this result doesn't contain`, missing: true },
-              { k: "Oncologist sign-off", v: "Pending" },
+              { k: "Matched variant", v: ws.title },
+              { k: "Oncologist sign-off", v: ws.reviewed === null ? "Not recorded" : ws.reviewed ? "Reviewed" : "Pending" },
             ],
           },
           heroNodes: [
@@ -59,7 +59,7 @@ export default function AtlasPage() {
             { step: 2, label: "Evidence", value: levelLabel, sub: top?.sources.length ? `Sources: ${top.sources.map((x) => x.split(" ")[0]).join(", ")}` : undefined, href: "#product", view: "sources" },
             { step: 3, label: "Ranked drug", value: `${top?.name ?? "No candidate"} · rank 1`, sub: top?.matched.find((m) => /^[A-Z]+-\d+$/.test(m)), accent: true, href: top ? `#shot-row-${top.id}` : "#product", view: "candidates", pick: top?.id },
           ],
-          usedSources: [...new Set(DEMO_REPURPOSING.candidates.flatMap((c) => c.evidence_sources))],
+          usedSources: [...new Set(ws.candidates.flatMap((c) => c.sources))],
           ladder: lead?.level ? { code: lead.level.code, names: list.map((c) => c.name).join(", ") } : null,
           compactNodes: [
             { step: 1, label: "Variant", value: ws.title },

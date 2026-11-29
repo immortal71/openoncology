@@ -21,7 +21,10 @@ export type CaseResult = {
   status?: string;
   cancer_type: string;
   plain_language_summary?: string | null;
-  patient_summary?: { what_next?: string[] } | null;
+  patient_summary?: {
+    what_next?: string[];
+    top_drugs?: { drug_name?: string; approval_status?: string }[];
+  } | null;
   mutations: CaseMutation[];
   oncologist_reviewed?: boolean;
   cosmic_sample_count?: number | null;
@@ -47,6 +50,7 @@ export type WsCandidate = {
   tier: string;
   tierInfo: TierInfo;
   approval: Approval;
+  summaryIndication?: string | null;
   mechanism: string | null;
   chembl: string | null;
   matched: string[];
@@ -168,7 +172,19 @@ export function buildCase(result: CaseResult, candidates: CaseCandidate[], opts:
   const lead = variants.find((v) => v.targetable) ?? variants[0] ?? null;
   const ranked = [...candidates]
     .sort((a, b) => (b.rank_score ?? -1) - (a.rank_score ?? -1))
-    .map((c, i) => toCandidate(c, i + 1));
+    .map((c, i) => {
+      const candidate = toCandidate(c, i + 1);
+      const name = candidate.name.trim().toLowerCase();
+      const summaries = result.patient_summary?.top_drugs?.filter(row => {
+        const listed = row.drug_name?.trim().toLowerCase();
+        return listed === name || listed?.replace(/\s+\([^()]+\)$/, "") === name;
+      });
+      if (summaries?.length === 1 && candidate.approval.approved) {
+        const summaryApproval = parseApproval(summaries[0].approval_status);
+        if (summaryApproval.approved) candidate.summaryIndication = summaryApproval.qualifier;
+      }
+      return candidate;
+    });
   const scored = ranked.filter((c): c is WsCandidate & { score: number } => c.score !== null);
   const nearTies = scored.slice(1).flatMap((c, i) => (scored[i].score - c.score < NEAR_TIE ? [{ name: c.name, above: scored[i].name }] : []));
   return {
@@ -188,6 +204,11 @@ export function buildCase(result: CaseResult, candidates: CaseCandidate[], opts:
     summary: result.plain_language_summary?.trim() || null,
     nextSteps: result.patient_summary?.what_next ?? [],
   };
+}
+
+export function matchedVariants(ws: WsCase, candidate: WsCandidate): WsVariant[] {
+  const terms = new Set(candidate.matched.map(term => term.trim().toUpperCase()));
+  return ws.variants.filter(variant => terms.has(variant.name.toUpperCase()));
 }
 
 export function levelApplies(c: WsCandidate, lead: WsVariant | null): boolean {
