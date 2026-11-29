@@ -11,22 +11,20 @@ const DEMO_ID = "demo-nsclc-kras-g12c";
 test.describe("submit -> results journey (demo mode)", () => {
   test("submit page loads and offers the live demo", async ({ page }) => {
     await page.goto("/submit");
-    await expect(page.getByRole("heading", { name: /Submit Your Sample/i })).toBeVisible();
-    // The cancer-type input is identified by its placeholder (the label has no
-    // htmlFor association in the page markup).
-    await expect(page.getByPlaceholder(/Lung adenocarcinoma/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /View demo results/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Submit case files" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Cancer type" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /View demo results/i })).toBeVisible();
   });
 
   test("View demo results navigates to the rendered KRAS G12C case", async ({ page }) => {
     await page.goto("/submit");
-    await page.getByRole("button", { name: /View demo results/i }).click();
+    await page.getByRole("link", { name: /View demo results/i }).click();
 
     await expect(page).toHaveURL(new RegExp(`/results/${DEMO_ID}`));
 
     // Core evidence surfaced by the demo results page.
     await expect(page.getByText("Non-Small Cell Lung Cancer").first()).toBeVisible();
-    await expect(page.getByText("KRAS").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "KRAS G12C", exact: true })).toBeVisible();
     // Top-ranked drug candidate from DEMO_REPURPOSING.
     await expect(page.getByText(/Sotorasib/i).first()).toBeVisible();
   });

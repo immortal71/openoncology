@@ -152,7 +152,7 @@ export function PublicCaseReport(props: ReportProps) {
   const { ws, audit } = props;
   return <main className="font-[family-name:var(--font-atlas)]">
     <nav aria-label="Report navigation" className="flex items-center gap-4 border-b border-[#E5E5E5] px-4 py-3 text-sm sm:px-6">
-      <a href={ws.demo ? "/lab/atlas" : "/submit"} className="font-semibold">← {ws.demo ? "OpenOncology" : "Submit a case"}</a>
+      <a href={ws.demo ? "/atlas" : "/submit"} className="font-semibold">← {ws.demo ? "Evidence Atlas" : "Submit a case"}</a>
       <a href="https://github.com/immortal71/openoncology/blob/main/docs/METHODS.md" target="_blank" rel="noreferrer" className="underline">Methods</a>
     </nav>
     {ws.candidates.length > 0 && !audit.evidence_provenance?.recommendations_withheld

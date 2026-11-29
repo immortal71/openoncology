@@ -51,6 +51,9 @@ export default function LandingPage() {
                 >
                   View Demo Results
                 </Link>
+                <Link href="/atlas" className="inline-flex items-center px-3 py-2.5 text-sm font-semibold text-white underline underline-offset-4">
+                  Explore Evidence Atlas
+                </Link>
               </div>
             </div>
 
