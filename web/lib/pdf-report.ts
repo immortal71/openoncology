@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import type { FeaturedEvidence } from "@/lib/featured-case";
+import type { QCPresentation } from "@/lib/sample-qc";
 import { matchedVariants, GAP_LABELS, type GapState, NEAR_TIE, type WsCandidate, type WsCase } from "@/lib/workspace";
 
 const MARGIN = 48;
@@ -11,6 +12,7 @@ export function downloadCaseReport(ws: WsCase, c: WsCandidate, labReport = false
   matchedTerms: string[];
   aliases: string[];
   literature?: FeaturedEvidence;
+  handoff?: { qc: QCPresentation; provenance: [string, string][]; caveat?: string };
   limits: { title: string; items: { item: string; state: GapState; note: string }[] }[];
 }) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -47,6 +49,12 @@ export function downloadCaseReport(ws: WsCase, c: WsCandidate, labReport = false
   line(`Selected candidate: ${c.name}`, 15, { bold: true, gap: 2 });
   const review = `Oncologist review: ${ws.reviewed === null ? "Not recorded" : ws.reviewed ? "Reviewed" : "Pending"}`;
   line(labReport ? review : `${ws.title} · ${ws.tumor}`, 10.5, { color: [98, 94, 104], gap: 10 });
+  const handoff = report?.handoff;
+  if (handoff) {
+    line("Case reference: " + ws.id, 10, { bold: true });
+    line(handoff.qc.label, 11, { bold: true });
+    for (const warning of handoff.qc.warnings) line(warning, 10);
+  }
 
   line(`Score ${c.score !== null ? c.score.toFixed(2) : "—"}   ·   Rank ${c.rank} of ${ws.candidates.length}`, 11, { bold: true, gap: 4 });
   const tie = ws.nearTies.find((t) => t.name === c.name || t.above === c.name);
@@ -104,8 +112,25 @@ export function downloadCaseReport(ws: WsCase, c: WsCandidate, labReport = false
   }
 
   if (!labReport) line(review, 10.5, { bold: true, gap: 2 });
+  if (handoff) {
+    section("Evidence at analysis", handoff.provenance.map(([label, value]) => label + ": " + value).join("\n"));
+    if (handoff.caveat) line(handoff.caveat, 10);
+  }
   line(`Generated ${new Date().toLocaleString()} from the on-screen result. Not a stored clinical document.`, 8.5, { color: [143, 137, 153], gap: 0 });
 
   const safeTitle = ws.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  doc.save(`${safeTitle}-${c.name.toLowerCase()}-evidence-review.pdf`);
+  const safeDrug = c.name.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+  const reference = handoff ? ws.id.replace(/[^a-z0-9-]+/gi, "-") + "-" : "";
+  if (handoff) {
+    const pages = doc.getNumberOfPages();
+    for (let page = 1; page <= pages; page++) {
+      doc.setPage(page);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(75, 75, 75);
+      doc.text(ws.id + "  |  " + c.name, MARGIN, 815, { maxWidth: WIDTH - 50 });
+      doc.text(page + "/" + pages, 595.28 - MARGIN, 815, { align: "right" });
+    }
+  }
+  doc.save(`${reference}${safeTitle}-${safeDrug}-evidence-review.pdf`);
 }

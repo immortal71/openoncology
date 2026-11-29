@@ -60,13 +60,18 @@ export function Exclusions({ result }: { result: CaseAudit }) {
   );
 }
 
-export function CaseProvenance({ result }: { result: CaseAudit }) {
+export function evidenceFreshness(result: CaseAudit) {
+  const evidence = result.evidence_provenance;
+  if (!evidence?.path || evidence.path === "not_recorded" || evidence.is_current == null) return "Not recorded";
+  return evidence.is_current ? "Current at analysis" : "Not established as current";
+}
+
+export function provenanceFields(result: CaseAudit) {
   const evidence = result.evidence_provenance;
   const path = evidence?.path;
-  const recorded = Boolean(path && path !== "not_recorded");
   const fields: [string, string][] = [
     ["Evidence source", paths[path ?? "not_recorded"] ?? path ?? "Not recorded"],
-    ["Freshness at analysis", !recorded || evidence?.is_current == null ? "Not recorded" : evidence.is_current ? "Current at analysis" : "Not established as current"],
+    ["Freshness at analysis", evidenceFreshness(result)],
     ["Snapshot date", evidence?.snapshot_date || "Not recorded"],
   ];
   if (evidence?.table_path) fields.push(["Backing table", paths[evidence.table_path] ?? evidence.table_path]);
@@ -75,6 +80,12 @@ export function CaseProvenance({ result }: { result: CaseAudit }) {
   if (evidence?.max_cache_age_days != null) fields.push(["Maximum cache age", evidence.max_cache_age_days + " days"]);
   fields.push(["Algorithm version", result.algorithm_version?.version || "Not recorded"]);
   if (result.algorithm_version?.fingerprint) fields.push(["Scoring fingerprint", result.algorithm_version.fingerprint]);
+  return fields;
+}
+
+export function CaseProvenance({ result }: { result: CaseAudit }) {
+  const evidence = result.evidence_provenance;
+  const fields = provenanceFields(result);
   return (
     <section aria-labelledby="case-provenance" className="mt-6 border-t border-[#171717] pt-3">
       <h3 id="case-provenance" className="text-[16px] font-semibold">Case evidence provenance</h3>

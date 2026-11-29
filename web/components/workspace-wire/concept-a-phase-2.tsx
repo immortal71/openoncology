@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FEATURED_EVIDENCE, featuredCase } from "@/lib/featured-case";
 import { downloadCaseReport } from "@/lib/pdf-report";
+import { presentSampleQC, TONE_CLASSES, type SampleQC } from "@/lib/sample-qc";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
 import { buildCase, GAP_LABELS, matchedVariants as matchesFor, sourceRow, type GapState, type WsCandidate, type WsCase } from "@/lib/workspace";
 
-import { CaseProvenance, EmptyRanking, Exclusions, excludedExample, withheldExample, type CaseAudit } from "./case-audit";
+import { CaseProvenance, EmptyRanking, Exclusions, evidenceFreshness, excludedExample, withheldExample, provenanceFields, type CaseAudit } from "./case-audit";
 
 type Scenario = "initial" | "compare" | "sources" | "sparse" | "zero" | "excluded" | "withheld" | "empty";
 type Item = { item: string; state: GapState; note: string };
@@ -146,7 +147,17 @@ export function ConceptA({ initialScenario, initialCandidate }: { initialScenari
     </>;
 }
 
-type ReportProps = { ws: WsCase; audit: CaseAudit; preferred?: string; initialView?: string };
+type ReportProps = { ws: WsCase; audit: CaseAudit; sampleQC?: SampleQC | null; preferred?: string; initialView?: string };
+
+function CaseIdentity({ ws, sampleQC }: Pick<ReportProps, "ws" | "sampleQC">) {
+  const qc = presentSampleQC(sampleQC);
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+    <span className="break-all">Case reference · <span className="font-mono">{ws.id}</span></span>
+    {ws.demo
+      ? <span>{qc.label}</span>
+      : <a href="#sample-quality" className={`rounded border px-2 py-1 underline underline-offset-2 ${TONE_CLASSES[qc.tone]}`}>{qc.label}</a>}
+  </div>;
+}
 
 export function PublicCaseReport(props: ReportProps) {
   const { ws, audit } = props;
@@ -159,13 +170,14 @@ export function PublicCaseReport(props: ReportProps) {
       ? <PopulatedReport {...props} />
       : <article className="mx-auto max-w-4xl px-6 py-6">
           <h1 className="mb-3 text-xl font-semibold">{ws.title} · {ws.tumor}</h1>
+          <CaseIdentity ws={ws} sampleQC={props.sampleQC} />
           <EmptyRanking result={audit} /><Exclusions result={audit} />
           <CaseProvenance result={audit} />
         </article>}
   </main>;
 }
 
-function PopulatedReport({ ws, audit, scenario, preferred, initialView }: ReportProps & { scenario?: Scenario }) {
+function PopulatedReport({ ws, audit, sampleQC, scenario, preferred, initialView }: ReportProps & { scenario?: Scenario }) {
   const first = ws.candidates.find(candidate => candidate.id === preferred) ?? ws.candidates[0];
   const [activeId, setActiveId] = useState(first.id);
   const [focusIdx, setFocusIdx] = useState(ws.groups.flatMap(group => group.items).findIndex(candidate => candidate.id === first.id));
@@ -313,11 +325,18 @@ function PopulatedReport({ ws, audit, scenario, preferred, initialView }: Report
           {ws.demo && <Token>Example case</Token>}
           <Token>Analysis · {analysisLabel(ws)}</Token>
           <Token strong>Oncologist review · {reviewLabel(ws)}</Token>
+          {!scenario && <CaseIdentity ws={ws} sampleQC={sampleQC} />}
+          {!scenario && !ws.demo && <span className="text-xs">Evidence freshness · {evidenceFreshness(audit)}</span>}
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
             <button type="button" className={button} onClick={() => downloadCaseReport(ws, current, true, {
               matchedTerms,
               aliases,
               literature,
+              handoff: scenario ? undefined : {
+                qc: presentSampleQC(sampleQC),
+                provenance: provenanceFields(audit),
+                caveat: audit.evidence_provenance?.caveat,
+              },
               limits: [
                 { title: "For " + current.name, items },
                 ...variantLimits.map(({ variant, matched, gaps }) => ({

@@ -173,7 +173,9 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const audit: CaseAudit = isDemo ? {} : {
 		recommendation_state: data.recommendation_state,
 		excluded_candidates: data.excluded_candidates,
-		evidence_provenance: data.evidence_provenance ?? repurposingQuery.data?.evidence_provenance,
+		evidence_provenance: repurposingQuery.data?.evidence_provenance?.recommendations_withheld
+			? repurposingQuery.data.evidence_provenance
+			: data.evidence_provenance ?? repurposingQuery.data?.evidence_provenance,
 		algorithm_version: data.algorithm_version ?? repurposingQuery.data?.algorithm_version,
 	};
 
@@ -183,10 +185,10 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	return (
 		<div className={atlasSans.variable}>
-			<PublicCaseReport key={params.id} ws={ws} audit={audit} preferred={searchParams.get("candidate") ?? undefined} initialView={searchParams.get("view") ?? undefined} />
+			<PublicCaseReport key={params.id} ws={ws} audit={audit} sampleQC={sampleQC} preferred={searchParams.get("candidate") ?? undefined} initialView={searchParams.get("view") ?? undefined} />
 			{!isDemo && <div className={`mx-auto max-w-[1440px] space-y-4 px-4 pb-8 sm:px-9 ${ink}`}>
-				<SampleQCCard qc={sampleQC} />
-				<details className={card}>
+				<div id="sample-quality" className="scroll-mt-48"><SampleQCCard qc={sampleQC} /></div>
+				{!audit.evidence_provenance?.recommendations_withheld && <details className={card}>
 					<summary className="cursor-pointer font-medium">Additional reports and analyses</summary>
 					<div className="mt-5 space-y-6">
 				{/* ── Patient Summary ─────────────────────────────────── */}
@@ -401,7 +403,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 					<CombinationTable combinations={combinationQuery.data.combinations} />
 				)}
 
-			</div></details></div>}
+			</div></details>}</div>}
 		</div>
 	);
 }

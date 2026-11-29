@@ -401,6 +401,8 @@ The scientific owner should decide what the ranking run can persist for each can
 
 ## Done
 
+- Started the Results handoff milestone. Uploaded cases now show their submission reference, sample QC and recorded evidence freshness beside candidate export. The PDF includes the reference and selected drug on every page, QC warnings, oncologist review and recorded provenance. Exercised three same-mutation case downloads with mocked API responses and extracted the PDFs to check identity, verdict and version. Withholding on either endpoint suppresses the candidate handoff. The live worker-backed upload and independent human review remain open.
+
 - Checkpointed the reviewed Results workspace and restored Atlas navigation in the isolated review worktree. Verified the production build, 84 frontend unit tests and eight browser tests, including desktop and mobile reloads, the bookmarked walkthrough and submit-to-demo navigation. Clean-browser checks confirmed stylesheet responses and computed grid layout. The next engineering milestone is the real upload-to-PDF handoff in the review plan.
 
 
