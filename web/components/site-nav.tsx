@@ -136,7 +136,7 @@ export function SiteNav() {
               </a>
             </div>
             <Link
-              href={atlas ? `/results/${DEMO_ID}` : "/lab/results"}
+              href={`/results/${DEMO_ID}`}
               className={cn(
                 "inline-flex h-11 items-center rounded-md border px-4 text-[14px] font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oo-hema",
                 dark

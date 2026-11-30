@@ -401,6 +401,10 @@ The scientific owner should decide what the ranking run can persist for each can
 
 ## Done
 
+- Selected Evidence Atlas as the homepage and the candidate report as its demo destination. The root and old landing prototypes redirect to Atlas. Old Results wireframe bookmarks redirect to the example case and preserve the selected drug. Removed the legacy 3D cluster homepage. Verified the consolidated route, painted ribbon, candidate PDF and return link on desktop and mobile in the port 3011 production preview.
+
+- Phase 1 engineering rehearsal used the current production preview on port 3011. Desktop and mobile exercised comparison, source inspection and selected-candidate download. Both PDFs were checked for case, candidate and study. A read-only browser check reproduced missing JavaScript chunks and an empty desktop hero canvas on the separate port 3000 instance. Use the isolated production homepage for participant sessions. The [facilitator script and session sheet](reports/design-discovery/workspace/phase-1-reviewer-walkthrough.md) are ready. Three first-time reader sessions are outstanding.
+
 - Started the Results handoff milestone. Uploaded cases now show their submission reference, sample QC and recorded evidence freshness beside candidate export. The PDF includes the reference and selected drug on every page, QC warnings, oncologist review and recorded provenance. Exercised three same-mutation case downloads with mocked API responses and extracted the PDFs to check identity, verdict and version. Withholding on either endpoint suppresses the candidate handoff. The live worker-backed upload and independent human review remain open.
 
 - Checkpointed the reviewed Results workspace and restored Atlas navigation in the isolated review worktree. Verified the production build, 84 frontend unit tests and eight browser tests, including desktop and mobile reloads, the bookmarked walkthrough and submit-to-demo navigation. Clean-browser checks confirmed stylesheet responses and computed grid layout. The next engineering milestone is the real upload-to-PDF handoff in the review plan.

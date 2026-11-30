@@ -224,6 +224,7 @@ function PopulatedReport({ ws, audit, sampleQC, scenario, preferred, initialView
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
+    if (!scenario) q.delete("scenario");
     if (scenario) q.set("scenario", scenario);
     else if (view === "sources") q.set("view", "sources");
     else if (q.get("view") === "sources") q.set("view", "candidates");
