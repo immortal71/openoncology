@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import type { FeaturedEvidence } from "@/lib/featured-case";
 import type { QCPresentation } from "@/lib/sample-qc";
-import { matchedVariants, GAP_LABELS, type GapState, NEAR_TIE, type WsCandidate, type WsCase } from "@/lib/workspace";
+import { matchedVariants, variantMeasurements, GAP_LABELS, type GapState, NEAR_TIE, type WsCandidate, type WsCase } from "@/lib/workspace";
 
 const MARGIN = 48;
 const WIDTH = 595.28 - MARGIN * 2; // A4 width in points, minus margins
@@ -67,6 +67,13 @@ export function downloadCaseReport(ws: WsCase, c: WsCandidate, labReport = false
   if (labReport) {
     const variants = matchedVariants(ws, c);
     section("Variant evidence", variants.length ? variants.map(v => `${v.name} · ${v.level?.label ?? "Level not recorded"}`).join(", ") : "No variant-specific level linked to this candidate.");
+    for (const variant of variants) {
+      const rows = variantMeasurements(variant);
+      if (rows.length) {
+        line("Sequencing details for " + variant.name, 10, { bold: true });
+        for (const row of rows) line(row.label + ": " + row.value, 10, { href: row.href });
+      }
+    }
   } else if (ws.lead?.level) section("Variant evidence", `${ws.lead.name} · ${ws.lead.level.label}. Candidate-specific evidence record not stored.`);
 
   const approvalNote = c.approval.qualifier ? `indication: ${c.approval.qualifier}` : c.summaryIndication ? `${c.summaryIndication} (case summary)` : "indication not stored in this result";

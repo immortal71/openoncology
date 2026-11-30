@@ -3,6 +3,8 @@
  * All calls include the Keycloak Bearer token from session storage.
  */
 
+import type { CaseMutation } from "@/lib/workspace";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -136,7 +138,7 @@ export const api = {
       oncologist_notes: string | null;
       custom_drug_possible: boolean;
       custom_drug_reason: string;
-      mutations: Record<string, unknown>[];
+      mutations: CaseMutation[];
       result_id: string | null;
       message?: string;
     }>(`/api/results/${submissionId}`),

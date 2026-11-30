@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FEATURED_EVIDENCE, featuredCase } from "@/lib/featured-case";
 import { downloadCaseReport } from "@/lib/pdf-report";
+import { VariantMeasurements } from "@/components/workspace/variant-measurements";
 import { presentSampleQC, TONE_CLASSES, type SampleQC } from "@/lib/sample-qc";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
 import { buildCase, GAP_LABELS, matchedVariants as matchesFor, sourceRow, type GapState, type WsCandidate, type WsCase } from "@/lib/workspace";
@@ -417,6 +418,7 @@ function PopulatedReport({ ws, audit, sampleQC, scenario, preferred, initialView
                   {v.level?.label ?? "No level"} · {v.targetable === null ? "Not recorded" : v.targetable ? "Targetable" : "Not targetable"}
                   {matches.some((m) => m.key === v.key) ? ` · matched to ${current.name}` : ""}
                 </span>
+                <VariantMeasurements variant={v} />
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { VariantMeasurements } from "./variant-measurements";
 import { ArrowUpRight, ChevronRight, Database, FileSearch } from "lucide-react";
 import { parseProteinChange, PROTEIN_REFERENCE } from "@/lib/protein";
 import { GAP_LABELS, sourceRow, type GapState, type WsCandidate, type WsCase, type WsVariant } from "@/lib/workspace";
@@ -62,6 +63,7 @@ function VariantInspector({ v, ws }: { v: WsVariant; ws: WsCase }) {
   const absent = ws.gaps.filter(g => g.state === "not_supplied" && (!g.scope || g.scope === v.name));
   return (
     <article aria-label={`Evidence for ${v.name}`} className="px-3 py-2 sm:px-5">
+      <VariantMeasurements variant={v} />
       <dl className="divide-y divide-[#E7E3E8] border-y border-[#E7E3E8] text-[13px]">
         <div className="grid gap-2 py-3 sm:grid-cols-[128px_minmax(0,1fr)]"><dt className={small}>Evidence lookup</dt><dd><LookupDetail v={v} cancerType={ws.tumor} /></dd></div>
         <div className="grid gap-2 py-3 sm:grid-cols-[128px_minmax(0,1fr)]"><dt className={small}>Targetability</dt><dd>{v.targetable === null ? "Not recorded" : v.targetable ? "Targetable in this result" : "Not targetable in this result"}</dd></div>

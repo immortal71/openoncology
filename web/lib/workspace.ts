@@ -7,6 +7,10 @@ import { groupByTier, tierInfo, type TherapyGroup, type TierInfo } from "@/lib/t
 export const NEAR_TIE = 0.02;
 
 export type CaseMutation = {
+  vaf?: number | null;
+  depth?: number | null;
+  clinvar_id?: string | null;
+  cosmic_id?: string | null;
   gene?: string;
   hgvs?: string;
   classification?: string | null;
@@ -61,6 +65,10 @@ export type WsCandidate = {
 };
 
 export type WsVariant = {
+  vaf: number | null;
+  depth: number | null;
+  clinvarId: string | null;
+  cosmicId: string | null;
   key: string;
   gene: string;
   hgvs: string;
@@ -106,12 +114,27 @@ export const GAP_LABELS: Record<GapState, string> = {
 
 const TUMOR_SHORT: Record<string, string> = { "non-small cell lung cancer": "NSCLC" };
 
+const fraction = new Intl.NumberFormat("en", { style: "percent", maximumSignificantDigits: 4 });
+
+export function variantMeasurements(v: WsVariant) {
+  const rows: { label: string; value: string; href?: string }[] = [];
+  if (v.vaf !== null) rows.push({ label: "Allele fraction (VAF)", value: fraction.format(v.vaf) });
+  if (v.depth !== null) rows.push({ label: "Read depth", value: String(v.depth) });
+  if (v.clinvarId) rows.push({ label: "ClinVar ID", value: v.clinvarId, href: "https://www.ncbi.nlm.nih.gov/clinvar/?term=" + encodeURIComponent(v.clinvarId) });
+  if (v.cosmicId) rows.push({ label: "COSMIC ID", value: v.cosmicId, href: "https://cancer.sanger.ac.uk/cosmic/search?q=" + encodeURIComponent(v.cosmicId) });
+  return rows;
+}
+
 function toVariant(m: CaseMutation): WsVariant | null {
   if (!m.gene || !m.hgvs) return null;
   const change = parseProteinChange(m.hgvs);
   const short = change?.short ?? m.hgvs;
   return {
     key: `${m.gene}-${m.hgvs}`,
+    vaf: m.vaf ?? null,
+    depth: m.depth ?? null,
+    clinvarId: m.clinvar_id?.trim() || null,
+    cosmicId: m.cosmic_id?.trim() || null,
     gene: m.gene,
     hgvs: m.hgvs,
     short,
@@ -149,10 +172,16 @@ function toCandidate(c: CaseCandidate, rank: number): WsCandidate {
 
 function gapsFor(result: CaseResult, variants: WsVariant[]): WsGap[] {
   const gaps: WsGap[] = [
-    { item: "Allele fraction (VAF)", scope: null, state: "not_supplied", note: "Not part of this result" },
-    { item: "Read depth", scope: null, state: "not_supplied", note: "Not part of this result" },
     { item: "ClinVar review status", scope: null, state: "not_supplied", note: "Not part of this result" },
   ];
+  for (const [field, item] of [["vaf", "Allele fraction (VAF)"], ["depth", "Read depth"]] as const) {
+    const missing = variants.filter(v => v[field] === null);
+    if (missing.length && missing.length === variants.length) {
+      gaps.push({ item, scope: null, state: "not_supplied", note: "No value recorded for any variant" });
+    } else {
+      for (const v of missing) gaps.push({ item, scope: v.name, state: "not_supplied", note: "No value recorded for this variant" });
+    }
+  }
   if (result.cosmic_sample_count == null) gaps.push({ item: "COSMIC count", scope: null, state: "not_supplied", note: "No value in this result" });
   if (result.cbioportal_data == null) gaps.push({ item: "cBioPortal cohort data", scope: null, state: "not_supplied", note: "No value in this result" });
   for (const v of variants) {

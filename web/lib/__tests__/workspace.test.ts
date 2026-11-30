@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
-import { buildCase, levelApplies, sourceRow } from "@/lib/workspace";
+import { buildCase, levelApplies, sourceRow, variantMeasurements } from "@/lib/workspace";
 
 const demo = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
 
 describe("buildCase", () => {
+  it("keeps measured zero and identifiers on their recorded variant", () => {
+    const [kras, tp53] = DEMO_RESULTS.mutations;
+    const ws = buildCase({ ...DEMO_RESULTS, mutations: [
+      { ...kras, vaf: 0, depth: 0, clinvar_id: "VCV000012345", cosmic_id: "COSM123" },
+      { ...tp53, vaf: null },
+    ] }, []);
+    expect(variantMeasurements(ws.variants[0]).map(row => row.value)).toEqual(["0%", "0", "VCV000012345", "COSM123"]);
+    expect(variantMeasurements(ws.variants[1])).toEqual([]);
+    expect(ws.gaps.filter(g => g.item === "Read depth").map(g => g.scope)).toEqual([ws.variants[1].name]);
+    expect(ws.gaps.some(g => g.item === "ClinVar review status")).toBe(true);
+  });
   it("keeps every candidate, ranked by score, grouped by tier", () => {
     expect(demo.candidates.map((c) => c.name)).toEqual(["Sotorasib", "Adagrasib", "Osimertinib"]);
     expect(demo.candidates.map((c) => c.rank)).toEqual([1, 2, 3]);
