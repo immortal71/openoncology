@@ -29,17 +29,6 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 - **Risk**: low
 -->
 
-### OO-37: Expose sequencing evidence and the justifying variant in the results API
-- **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
-- **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx
-- **Acceptance**:
-  - Each serialised mutation includes `vaf`, `depth`, `clinvar_id` and `cosmic_id` (null when absent)
-  - Route tests assert the new keys and their null behaviour
-  - The drawer shows VAF and depth when present, and links ClinVar and COSMIC by ID
-  - Separately scoped: decide whether each repurposing candidate can carry the variant and OncoKB level that justified it. That touches the ranking output, so it needs a human decision.
-- **Out of scope**: changing `api/ai/**`, ranking, or how any value is computed
-- **Risk**: low for the serialiser fields; scientific for the per-candidate justification
-
 ### OO-6: Pin the pipeline's container images by digest
 - **Why**: `pipeline/modules/*.nf` pin containers by tag (`broadinstitute/gatk:4.5.0.0`, `etal/cnvkit:0.9.10`, `docker.io/szarate/manta:1.6.0`, two biocontainers). A tag is mutable. The variant-calling validation gate asks which pipeline produced a call set, and a tag cannot answer it: the same tag six months apart is a different image and possibly different calls. `nextflow.config` now declares `gatk_version` once, so the GATK pair can no longer diverge, but neither is pinned to an immutable reference.
 - **Files**: pipeline/nextflow.config, pipeline/modules/*.nf, api/tests/test_pipeline_config.py
@@ -119,6 +108,17 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
      BLOCKs, mis-scoped entries, and anything the planner marked
      Risk: scientific. This section is the safety valve. When it grows, that is
      the system working, not failing. -->
+
+### OO-37: Expose sequencing evidence and the justifying variant in the results API
+- **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
+- **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx
+- **Acceptance**:
+  - Each serialised mutation includes `vaf`, `depth`, `clinvar_id` and `cosmic_id` (null when absent)
+  - Route tests assert the new keys and their null behaviour
+  - The drawer shows VAF and depth when present, and links ClinVar and COSMIC by ID
+  - Separately scoped: decide whether each repurposing candidate can carry the variant and OncoKB level that justified it. That touches the ranking output, so it needs a human decision.
+- **Out of scope**: changing `api/ai/**`, ranking, or how any value is computed
+- **Risk**: low for the serialiser fields; scientific for the per-candidate justification
 
 ### OO-39: Wrong ChEMBL ID (and likely wrong SMILES) for sotorasib in the backend lookup table
 - **Why**: Found by the marketing-page clinical review (2026-11-18) and checked against ChEMBL. Sotorasib is CHEMBL4535757, but `api/services/chembl.py:177` maps it to CHEMBL4523582, and the SMILES on that line does not look like sotorasib's structure (ChEMBL's is `C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@@H](C)C1`). The same wrong ID appears in `validation_results/kras_g12c_real_output.json` and `docs/design/data-inventory.md`. The web demo also had adagrasib as CHEMBL4741767; ChEMBL lists it as CHEMBL4594350.
