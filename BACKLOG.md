@@ -29,6 +29,17 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 - **Risk**: low
 -->
 
+### OO-37: Expose sequencing evidence and the justifying variant in the results API
+- **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
+- **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx
+- **Acceptance**:
+  - Each serialised mutation includes `vaf`, `depth`, `clinvar_id` and `cosmic_id` (null when absent)
+  - Route tests assert the new keys and their null behaviour
+  - The drawer shows VAF and depth when present, and links ClinVar and COSMIC by ID
+  - Separately scoped: decide whether each repurposing candidate can carry the variant and OncoKB level that justified it. That touches the ranking output, so it needs a human decision.
+- **Out of scope**: changing `api/ai/**`, ranking, or how any value is computed
+- **Risk**: low for the serialiser fields; scientific for the per-candidate justification
+
 ### OO-6: Pin the pipeline's container images by digest
 - **Why**: `pipeline/modules/*.nf` pin containers by tag (`broadinstitute/gatk:4.5.0.0`, `etal/cnvkit:0.9.10`, `docker.io/szarate/manta:1.6.0`, two biocontainers). A tag is mutable. The variant-calling validation gate asks which pipeline produced a call set, and a tag cannot answer it: the same tag six months apart is a different image and possibly different calls. `nextflow.config` now declares `gatk_version` once, so the GATK pair can no longer diverge, but neither is pinned to an immutable reference.
 - **Files**: pipeline/nextflow.config, pipeline/modules/*.nf, api/tests/test_pipeline_config.py
@@ -109,12 +120,108 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
      Risk: scientific. This section is the safety valve. When it grows, that is
      the system working, not failing. -->
 
+### OO-39: Wrong ChEMBL ID (and likely wrong SMILES) for sotorasib in the backend lookup table
+- **Why**: Found by the marketing-page clinical review (2026-11-18) and checked against ChEMBL. Sotorasib is CHEMBL4535757, but `api/services/chembl.py:177` maps it to CHEMBL4523582, and the SMILES on that line does not look like sotorasib's structure (ChEMBL's is `C=CC(=O)N1CCN(c2nc(=O)n(-c3c(C)ccnc3C(C)C)c3nc(-c4c(O)cccc4F)c(F)cc23)[C@@H](C)C1`). The same wrong ID appears in `validation_results/kras_g12c_real_output.json` and `docs/design/data-inventory.md`. The web demo also had adagrasib as CHEMBL4741767; ChEMBL lists it as CHEMBL4594350.
+- **Files**: api/services/chembl.py, validation_results/kras_g12c_real_output.json (guard-protected, do not route around the hook), docs/design/data-inventory.md
+- **The actual decision**: correct the ID and SMILES in the fallback table, check every other entry in that table against ChEMBL, and decide whether the stored validation output should be regenerated or annotated.
+- **Interim**: `web/lib/demo-data.ts` now uses CHEMBL4535757 and CHEMBL4594350, so the demo's ChEMBL links resolve to the right compounds.
+- **Risk**: scientific. Wrong identifiers and structures can feed docking and any downstream lookup.
+
+### OO-38: `test-fixtures/dna_sample_kras_g12c.vcf` coordinates look wrong and mix genome builds
+- **Why**: Flagged by the marketing-page design review (2026-11-16) and not yet verified against a reference genome.
+  - KRAS line `12:25398284 C>A` with `HGVS_P=p.Gly12Cys`: on GRCh37, c.34G>T (G12C) is reported at 25398285, and 25398284 C>A would be c.35G>T (G12V).
+  - TP53 line `17:7673803` with `p.Arg175His`: this looks like a GRCh38 codon-273 position, not R175H.
+  - NRAS line `1:115256529 C>A` with `p.Gln61Lys`: the reference base and position look inconsistent with Q61K.
+  - The header declares no build, and the positions appear to mix GRCh37 and GRCh38.
+- **Files**: test-fixtures/dna_sample_kras_g12c.vcf, plus whatever tests read it (guard-protected, do not route around the hook)
+- **The actual decision**: confirm each position against GRCh37/GRCh38, pick one build, add a `##reference=` header, and check whether any test or the demo pipeline depends on the current positions. Also decide whether a KRAS G12C plus NRAS Q61K co-occurrence belongs in a sample meant to look realistic.
+- **Interim**: the `/lab/atlas` marketing page no longer shows the fixture. It shows only GENE, HGVS_P and the protein change for the two variants in the demo result.
+- **Risk**: scientific. It's a sample input that people can load and read.
+
 ### OO-23: PAPER.md title/abstract frame discovery as co-equal to evidence matching; YC pitch does not
 - **Why**: Asked (2026-11-04) to check the GitHub docs against the YC W27 application for drift. README.md has now been edited to lead with evidence matching as the current product and mark custom drug discovery/marketplace/crowdfunding as a separate research-stage track (see the "Where this stands today" line under "What is OpenOncology?" and the Roadmap table). PAPER.md cannot be brought into line the same way: its title is "...Evidence-Based Drug Matching **and** De Novo Custom Drug Discovery...", giving the two equal billing, and it mirrors an already-published Research Square DOI abstract (10.21203/rs.3.rs-9707913/v1) that the file itself flags as not to be silently edited.
 - **Files**: PAPER.md (guard-protected, do not route around the hook)
 - **The actual decision**: whether the gap between "paper describes a two-stage evidence+discovery platform" and "YC pitch and current README describe an evidence-matching product with discovery as a future research track" needs anything — an explicit erratum/scope note on Research Square, a line added to PAPER.md's existing "Version Note" by hand, or nothing, since a published preprint describing a broader research agenda than today's productized scope is not unusual and may not need correcting.
 - **Out of scope**: editing PAPER.md's title, abstract, or citation block — none of that should change without the same erratum process already used for the dedup-bug and circularity retractions in this file.
 - **Risk**: scientific. Touches a published DOI's framing.
+
+### OO-36: AlphaMissense classes are collapsed, and unscored variants default to "uncertain"
+- **Why**: Found by the redesign's clinical re-review (2026-11-15); the code was checked.
+  - `api/workers/ai_worker.py:83-88` stores AlphaMissense's `likely_pathogenic` as `MutationClassification.pathogenic`, a class the model never outputs and a word that reads as a curated ACMG call.
+  - `api/models/mutation.py` defaults `classification` to `uncertain`, so a variant that was never scored (no protein change, model unavailable) looks as if AlphaMissense called it ambiguous.
+  - `web/lib/demo-data.ts` shows "Pathogenic" with no `alphamissense_score`.
+- **Files**: api/workers/ai_worker.py, api/models/mutation.py (plus a migration if the enum or default changes), web/lib/demo-data.ts
+- **The actual decision**: store AlphaMissense's own classes (`likely_pathogenic`, `ambiguous`, `likely_benign`), make `classification` nullable with no default, and decide what the demo should show.
+- **Interim**: the frontend shows an AlphaMissense class only when `alphamissense_score` is a number, maps `pathogenic` to "Likely pathogenic" and `uncertain` to "Ambiguous", and otherwise says "Not scored in this result". The demo therefore shows "Not scored".
+- **Risk**: scientific. It's a pathogenicity label shown to clinicians.
+
+### OO-35: `classify_drug_tier` can label an unconfirmed or unapproved drug as approved
+- **Why**: Found by the redesign's clinical-patterns review (2026-11-15); the code was checked.
+  - `api/ai/ranking.py:190-192`: Level 1/2 evidence with unknown approval status still returns `fda_approved`, so the UI's "FDA approved" badge can assert an approval nobody confirmed.
+  - `api/ai/ranking.py:195-196`: `"approved" in _approval_str` also matches "not approved" and "unapproved", which would put an unapproved drug in the `repurposed` tier ("approved for a different indication").
+- **Files**: api/ai/ranking.py (protected), plus the ranking tests.
+- **The actual decision**: whether Level 1/2 drugs with unknown approval need their own tier (for example `level_1_2_unconfirmed`), and a word-boundary or negation-aware approval check. Tier labels feed the benchmark, so the gate must be re-run.
+- **Interim**: the redesigned Results page names the first group "OncoKB Level 1–2 (standard care)" with the note "Approval status as reported on each row", and hides the per-row tier pill when grouped. The approval line on each row still comes from `approval_status`.
+- **Risk**: scientific. It's on the ranking path.
+
+### OO-34: Landing page evaluation section shows no metric
+- **Why**: Two redesign reviews (2026-11-09 and 2026-11-15) flagged that the landing's "How it's evaluated, and what that doesn't show" section gives a caveat and a link, but no number, sample size or denominator.
+- **Files**: web/app/lab/landing/page.tsx (the `#evidence` section); source figures in docs/BENCHMARK.md.
+- **The actual decision**: which locked metric, if any, the public page may state, with its n and caveat (for example MSK CHORD evidence-lookup Hit@3 or P@3). The headline claims still need the owner's sign-off, so no agent should pick a number.
+- **Interim**: the section is titled as an evaluation method, not as results, so it doesn't promise numbers it can't show.
+- **Risk**: scientific. It's a public claim about the product.
+
+### OO-33: KRAS G12C test fixture and demo sample carry G12V coordinates or cDNA
+- **Why**: Found by the redesign's round-3 devil's-advocate review (2026-11-09), and checked against the repo.
+  - `test-fixtures/dna_sample_kras_g12c.vcf` has `12 25398284 C A` annotated `HGVS_C=c.34G>T;HGVS_P=p.Gly12Cys`. KRAS is on the minus strand: on GRCh37, 25398284 C>A is c.35G>T (p.Gly12Val), and c.34G>T (p.Gly12Cys) is 25398285 C>A.
+  - The repo's own `samples/real/*.vcf` files label 25398284 C>A as G12V.
+  - `samples/demo_output_sample3_nsclc.json` contains both `c.34G>T` and `c.35G>T` next to p.Gly12Cys. c.35G>T is G12V.
+  - Whatever reads POS/REF/ALT gets G12V, while whatever reads the INFO annotation gets G12C. Annotation tools that re-derive the protein change (for example VEP) will disagree with the fixture label.
+- **Files**: test-fixtures/dna_sample_kras_g12c.vcf, samples/demo_output_sample3_nsclc.json (`test-fixtures/**` is protected).
+- **The actual decision**: correct POS to 25398285 (or change the label to G12V), check whether any test or benchmark depends on the current record, and fix the c.35G>T entries in the sample JSON.
+- **Interim**: the redesigned landing page shows only the fixture's annotation fields (GENE, HGVS_C, HGVS_P), not its coordinates.
+- **Risk**: scientific. It's the canonical demo variant.
+
+### OO-32: Demo labels TP53 p.Arg175His "OncoKB LEVEL_3B" while also marking it not targetable
+- **Why**: Found by the redesign's second Results-page review (2026-11-09).
+  - `web/lib/demo-data.ts` gives TP53 p.Arg175His `oncokb_level: "LEVEL_3B"` and `is_targetable: false`.
+  - An OncoKB therapeutic level of 3B means a drug has clinical evidence for that alteration in another tumour type, which contradicts "not targetable" on the same row.
+  - The reviewer did not believe OncoKB assigns R175H a therapeutic level at all.
+  - The redesigned page shows "OncoKB Level 3B · not targetable" side by side, so the contradiction is visible to clinicians.
+- **Files**: web/lib/demo-data.ts
+- **The actual decision**:
+  - check the current OncoKB annotation for TP53 R175H;
+  - set the demo's level to match it (likely none, or an oncogenicity label rather than a therapeutic level);
+  - or explain why 3B is right.
+- **Related content issue (not scientific)**: the demo's first suggested next step says "Share this report with your oncologist", but the redesigned page has no report download or share action yet.
+- **Risk**: scientific. It's an evidence level shown to users.
+
+### OO-31: Demo ranks Osimertinib (EGFR inhibitor) #3 for a KRAS G12C tumour with no EGFR variant
+- **Why**: Found by the redesign's devil's-advocate review of the Results page (2026-11-09).
+  - `web/lib/demo-data.ts` lists Osimertinib third in `DEMO_REPURPOSING`: rank_score 0.71, tier `repurposed`, sources OncoKB and ClinVar, mechanism "EGFR T790M inhibitor — included as combination therapy candidate".
+  - The demo case has KRAS p.Gly12Cys and TP53 p.Arg175His and no EGFR variant.
+  - An "OncoKB" source chip on that row reads as KRAS-specific evidence.
+  - `samples/demo_output_sample3_nsclc.json` contains no Osimertinib, so this row was written for the demo rather than produced by the ranking.
+  - An oncologist reviewing the demo will flag it first.
+  - Round-2 landing review (2026-11-09) added two points. ClinVar is variant-pathogenicity evidence, not drug evidence, so it can't support a drug's rank. The row carries `opentargets_score: 0.61` while `evidence_sources` omits OpenTargets, so the score and the source list disagree and the UI can't show that score.
+  - The row now also appears in the landing page hero, the first thing a visitor sees.
+- **Files**: web/lib/demo-data.ts
+- **The actual decision**: does the demo's ranked list reflect what the pipeline would actually output for this case?
+  - **If not:** regenerate the demo candidates from a real run.
+  - **If it does:** the combination-therapy rationale needs to be shown as such, and the OncoKB source on that row needs explaining.
+- **Interim**:
+  - The redesigned Results page shows the row unchanged.
+  - The collapsed row says "Approved for a different indication".
+  - The expanded row shows the approval qualifier and mechanism.
+  - `demo-data.ts` is unchanged.
+- **Risk**: scientific. It's a ranking shown to clinicians.
+
+### OO-30: Frontend demo lists DiffDock as evidence while the system's own limitations say DiffDock is not run in the demo
+- **Why**: Found during the frontend redesign (2026-11-09). `web/lib/demo-data.ts` lines 71 and 84 list `"DiffDock"` in `evidence_sources` for Sotorasib and Adagrasib, mirroring `samples/demo_output_sample3_nsclc.json`, which lists it ten times. `api/ai/ranking.py` (the limitations list, around line 705) says: "AlphaFold structure prediction and DiffDock docking are NOT run in the default demo; binding_score is absent unless the optional AI pipeline is configured." The demo therefore shows a source the product says it didn't use. Related to OO-24, which covers the paper's DiffDock and AlphaFold claims; this entry is about what the product UI displays.
+- **Files**: web/lib/demo-data.ts, samples/demo_output_sample3_nsclc.json (read-only reference), api/ai/ranking.py (guard-protected, read-only)
+- **The actual decision**: was the sample generated with the optional AI pipeline configured? If so, the demo should say so. If not, remove `"DiffDock"` from the demo's `evidence_sources`, and from the sample if it is regenerated.
+- **Interim**: the redesign's hero storyboards (`/lab/hero`) leave DiffDock out of displayed sources until this is decided. `demo-data.ts` is unchanged.
+- **Risk**: scientific. It's an evidence claim shown to users.
 
 ### OO-24: Published paper's ranking weights and AlphaFold completion claim are unsubstantiated by the repo — surface it, nothing in BACKLOG tracked it
 - **Why**: While checking the repo against the YC application (2026-11-04), re-read `docs/PAPER_VS_CURRENT_STATE.md`, an existing reconciliation doc in this repo that nothing in BACKLOG.md referenced. It already found, with git history as evidence: (1) the deployed ranking weights (`api/ai/ranking_config.py`, six signals, OncoKB 40%/DiffDock 15%/CIViC 10%) diverged from the published paper's Methods table (five signals, OncoKB 25%/DiffDock 30%, no CIViC) **before** the paper was even posted — the weight change landed 2026-05-03, the paper posted 2026-05-18; (2) the paper's claim that AlphaFold structure generation completed for 178/185 cases with the 7 failures caused by "AlphaFold Server rate limiting" cannot be reproduced from this repo: no `ALPHAFOLD_API_KEY` was ever set at any commit on any branch, and no DiffDock model directory has ever existed in the repo. This is a materially bigger issue than any README wording — it's a specific, falsifiable claim in an already-published, DOI'd paper that the code as committed cannot explain.
@@ -478,3 +585,23 @@ representation the badge carries (the URL-escaped `%E2%89%A5` segment and the AS
 `>=` alt text). The `0.625` Precision@3 ceiling elsewhere in the docs is an unrelated
 number and was confirmed untouched.
 
+
+### Results workspace revision, November 20
+- Redesigned the four /lab/results views on redesign/phase-0. The review workspace has a case header, keyboard-accessible tabs, searchable candidate inspector, protein track, source ledger, gap filters, and candidate PDF export. Browser checks covered desktop and mobile layouts.
+
+- Revised the Submit form hierarchy to put the cancer type and required files before the demo link.
+- Polished the Submit header, nested corners and file controls, including selected-file feedback.
+- Grouped the required case files into two upload rows. Verified genomic file selection and replacement at mobile and desktop widths.
+- Applied shared typography, keyboard-focus, reduced-motion and control refinements, and aligned the analysis screen with case intake.
+- Unified the upload and analysis progress indicator and respected reduced motion during analysis.
+- Removed the demo results link below the Submit form.
+- Polished the candidate inspector and placed citation availability beside the provider names and source inspection action.
+- Refined variant selection, provider column alignment and gap filter states across the results workspace.
+- Replaced the variant sidebar with an inline variant selector above the full-width inspector.
+- Replaced the inline variant selector with an initially collapsed comparison table and inline evidence disclosures.
+- Refined the Atlas hero reading order and condensed its mobile demo pathway.
+- Aligned the candidate score column and inspector spacing; matched evidence table headers, insets and dividers.
+- Grouped candidate and tumor context, scoped variant evidence to matching terms, and placed ranking interpretation and near-ties beside the selected score.
+- Show near-tied candidates side by side in the inspector with their recorded scores, matched terms and sources.
+- Made near-tied candidates the opening comparison in the inspector, with paired drug headings and indication qualifiers above individual findings.
+- Restored the selected candidate as the inspector heading and moved the near-tie comparison into a compact disclosure.
