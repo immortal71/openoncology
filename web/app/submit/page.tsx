@@ -171,7 +171,7 @@ export default function SubmitPage() {
             </fieldset>
 
             <p className={`text-[12.5px] leading-[19px] ${muted}`}>
-              By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. You can delete your data at any time from your dashboard. We never share
+              By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. We never share
               identifiable data without your explicit consent.
             </p>
 

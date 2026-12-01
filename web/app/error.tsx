@@ -8,16 +8,11 @@ export default function Error({
   reset: () => void;
 }) {
   return (
-    <main className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-6">
-      <div className="text-center max-w-md">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">
-          Something went wrong
-        </h1>
-        <p className="text-slate-600 dark:text-slate-300 mb-6">{error.message}</p>
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-md font-semibold transition-colors"
-        >
+    <main className="grid min-h-[calc(100dvh-4rem)] place-items-center bg-oo-paper px-6 text-oo-ink">
+      <div className="max-w-md text-center">
+        <h1 className="mb-3 text-2xl font-semibold">Something went wrong</h1>
+        <p className="mb-6 text-oo-ink-2">{error.message}</p>
+        <button onClick={reset} className="inline-flex h-11 items-center rounded-[8px] bg-[#25202F] px-4 text-[14px] font-medium text-[#F7F5F0] hover:bg-[#3A3446]">
           Try again
         </button>
       </div>

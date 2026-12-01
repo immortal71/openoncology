@@ -109,6 +109,15 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
      Risk: scientific. This section is the safety valve. When it grows, that is
      the system working, not failing. -->
 
+### OO-40: A constructed KRAS G12C VCF is labelled as TCGA patient 05-4382
+- **Why**: cBioPortal (luad_tcga_pan_can_atlas_2018, luad_tcga_pub, luad_tcga; checked 2026-12-01) lists TP53 V272G and no KRAS G12C for TCGA-05-4382. The VCF and saved run carry that patient ID, and the run is named "real output".
+- **Files**: validation_results/tcga_05_4382_kras_g12c.vcf, validation_results/kras_g12c_real_output.json (both guard-protected), preprints and any external copy of the walkthrough
+- **Acceptance**:
+  - Both files are renamed or labelled as synthetic, with no TCGA patient ID
+  - Any preprint or application text that calls this a real patient is corrected
+- **Interim**: docs/METHODS.md states that the files are constructed examples.
+- **Risk**: scientific
+
 ### OO-37: Expose sequencing evidence and the justifying variant in the results API
 - **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
 - **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx

@@ -101,28 +101,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
-	const generateCustomDrug = async () => {
-		if (!resultId) return;
-		if (isDemo) {
-			router.push(`/custom-drug/${DEMO_ID}?demo=true`);
-			return;
-		}
-		setCustomBusy(true);
-		setCustomError(null);
-		try {
-			const created = await api.createDrugRequestFromResult(resultId);
-			saveOrderToLocalStorage(created.drug_request_id, {
-				target_gene: created.target_gene,
-				cancer_type: created.cancer_type,
-				result_id: resultId,
-			});
-			router.push(`/custom-drug/${created.drug_request_id}`);
-		} catch (e: unknown) {
-			setCustomError(e instanceof Error ? e.message : "Could not generate a custom-drug request.");
-			setCustomBusy(false);
-		}
-	};
-
 	if (isLoading) {
 		return <ResultsSkeleton />;
 	}
@@ -236,7 +214,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						<p className={`text-[13.5px] font-medium ${ink}`}>Can we do something for this mutation profile?</p>
 						<p className={`mt-1 text-[13.5px] leading-[20px] ${muted}`}>
 							{hasActionable
-								? "Yes. We prioritize Layer 1 on-label FDA, then Layer 2 off-label FDA, then Layer 3 clinical trials. Layer 4 custom design is manual-only."
+								? "Yes. We prioritize Layer 1 on-label FDA, then Layer 2 off-label FDA, then Layer 3 clinical trials."
 								: "No actionable mutation was detected in the current profile. Repurposed or custom options are unlikely from this dataset."}
 						</p>
 					</div>
@@ -308,14 +286,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</ul>
 					)}
 
-					{candidates.length > 0 && resultId && (
-						<div className="mt-4 flex flex-wrap gap-3">
-							<Link className={`text-[13.5px] font-medium text-[#69518C] underline-offset-4 hover:underline ${focus}`} href={`/repurposing/${resultId}`}>
-								View full repurposing list
-							</Link>
-						</div>
-					)}
-
 					{repurposingFailed && (
 						<div className="mt-6 rounded-[10px] border border-[#C3CFE0] bg-[#F2F5FA] p-4">
 							<p className="text-[13.5px] font-medium text-[#2E4A6B]">Layer 3: Clinical trial matching</p>
@@ -340,22 +310,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 									))}
 								</ul>
 							)}
-						</div>
-					)}
-
-					{repurposingFailed && data.custom_drug_possible && (
-						<div className="mt-4 rounded-[10px] border border-[#E6D3AE] bg-[#FBF4E6] p-4">
-							<p className="text-[13.5px] font-medium text-[#7A4F14]">Layer 4: Custom drug suggestion (manual only)</p>
-							<p className="mt-1 text-[13px] text-[#7A4F14]">
-								Only run this when your oncologist wants exploratory non-FDA computational options. The workflow uses
-								molecular docking and pathway logic to propose investigational hypotheses, not prescriptions.
-							</p>
-							<div className="mt-3 flex flex-wrap gap-3">
-								<button onClick={generateCustomDrug} disabled={customBusy} className={primaryBtn}>
-									{customBusy ? "Starting..." : "Generate custom drug brief (manual) →"}
-								</button>
-							</div>
-							{customError && <p className="mt-2 text-[13.5px] text-[#9E4A3A]">{customError}</p>}
 						</div>
 					)}
 

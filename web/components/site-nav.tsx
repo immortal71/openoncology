@@ -8,7 +8,6 @@ import { LogoAnimated } from "@/components/ui/logo-animated";
 import { cn } from "@/lib/utils";
 import { DEMO_ID } from "@/lib/demo-data";
 
-const REDESIGNED_PREFIXES = ["/", "/lab", "/submit"];
 const MARKETING_ROUTES = ["/lab/landing", "/lab/hero-a", "/lab/hero-b", "/lab/hero-c", "/lab/direction-a", "/lab/direction-b", "/lab/site", "/"];
 const DARK_ROUTES = ["/lab/hero-a"];
 const GITHUB_URL = "https://github.com/immortal71/openoncology";
@@ -82,7 +81,7 @@ export function SiteNav() {
   const pathname = usePathname() ?? "";
   if (APP_ROUTES.includes(pathname) || pathname.startsWith("/results/")) return null;
   const dark = DARK_ROUTES.includes(pathname);
-  const light = !dark && REDESIGNED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const light = !dark;
   const marketing = MARKETING_ROUTES.includes(pathname);
   const atlas = pathname === "/";
   const link = dark

@@ -454,6 +454,8 @@ This separation is intentional to reduce patient confusion and prevent technical
 
 ### End-to-end case illustration
 
-See `docs/PATIENT_WALKTHROUGH.md` for a complete step-by-step walkthrough of a KRAS G12C NSCLC
-case, showing VCF input through variant annotation, drug ranking, and the full Stage 2
-precision-oncology brief that the pipeline produces for oncologist review.
+An earlier version of `docs/PATIENT_WALKTHROUGH.md` showed a KRAS G12C case labelled TCGA-05-4382.
+Its input VCF does not match that patient's public record: cBioPortal lists TP53 V272G and no KRAS
+G12C for TCGA-05-4382 (checked 1 December 2026). Treat the VCF and the saved run
+(`validation_results/tcga_05_4382_kras_g12c.vcf`, `validation_results/kras_g12c_real_output.json`)
+as constructed examples, not patient data.

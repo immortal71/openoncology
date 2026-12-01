@@ -60,8 +60,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${manrope.variable} ${plex.variable} ${plexMono.variable} font-sans bg-neutral-bg text-neutral-heading`}>
+    <html lang="en">
+      <body className={`${manrope.variable} ${plex.variable} ${plexMono.variable} font-sans bg-oo-paper text-oo-ink`}>
         <QueryProvider>
           <MotionProvider>
             <AuthProvider>
