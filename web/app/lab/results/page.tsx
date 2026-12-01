@@ -16,7 +16,7 @@ export default async function ResultsLabPage({ searchParams }: { searchParams: P
   const ws = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
   return (
     <div className={atlasSans.variable}>
-      <CaseWorkspace ws={ws} backHref="/lab/atlas" backLabel="Home" initialView={view} initialCandidate={candidate} />
+      <CaseWorkspace ws={ws} backHref="/" backLabel="Home" initialView={view} initialCandidate={candidate} />
     </div>
   );
 }

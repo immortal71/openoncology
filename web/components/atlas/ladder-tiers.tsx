@@ -189,7 +189,7 @@ export function LadderTiers({ names, level, r1 }: { names: string; level: string
               ref={(el) => {
                 cards.current[i] = el;
               }}
-              className={`flex flex-col ${i > 0 ? "-ml-px" : ""} ${up ? "z-20" : on ? "z-10" : "z-0"}`}
+              className={`flex min-w-0 flex-col ${i > 0 ? "-ml-px" : ""} ${up ? "z-20" : on ? "z-10" : "z-0"}`}
               style={{ transformStyle: "preserve-3d" }}
               onPointerEnter={() => setHov(i)}
             >
@@ -207,7 +207,7 @@ export function LadderTiers({ names, level, r1 }: { names: string; level: string
                 }}
               >
               <div
-                className="relative flex flex-1 flex-col gap-7 px-6"
+                className="relative flex flex-1 flex-col gap-7 px-2.5 sm:px-6"
                 style={{
                   borderRadius: `calc(${left} - 1px) calc(${right} - 1px) calc(${right} - 1px) calc(${left} - 1px)`,
                   backgroundColor: CARD,

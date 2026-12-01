@@ -179,7 +179,7 @@ function EffectMark({ e }: { e: Effect }) {
 function RuleStrip({ r1, changed, still }: { r1: boolean; changed: boolean; still: boolean }) {
   const last = RULES.length - 1;
   return (
-    <ol className="grid grid-cols-6 items-stretch">
+    <ol className="grid grid-cols-2 items-stretch gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
       {RULES.map((rule, i) => {
         const e = r1 ? rule.r1 : rule.l1;
         const prev = r1 ? rule.l1 : rule.r1;
@@ -427,12 +427,12 @@ export function TraceWmA({ r1, changed }: { r1: boolean; changed: boolean }) {
           <Tooltip tip={tip} r1={r1} focus={focus} />
         </div>
 
-        <div className="mt-7 grid grid-cols-[176px_1fr] items-baseline gap-x-5 border-t border-[#F7F5F0]/10 pt-6">
-          <div className="text-right">
+        <div className="mt-7 grid grid-cols-1 items-baseline gap-x-5 gap-y-2 border-t border-[#F7F5F0]/10 pt-6 sm:grid-cols-[176px_1fr]">
+          <div className="sm:text-right">
             <p className="text-[13px] leading-[18px] text-[#F7F5F0]">Base score</p>
             <p className="text-[12px] leading-4 text-[#F7F5F0]/45">From 2 of 6 sources</p>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-1">
             <p className="flex items-baseline">
               <span className="text-[28px] font-semibold leading-[34px] tracking-[-0.01em] tabular-nums text-[#DCD2F7]">{st.base}</span>
               <Was show={changed}>{was.base}</Was>

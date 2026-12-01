@@ -262,7 +262,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
               <div className="max-w-[390px]">
                 <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Why did Sotorasib rank first?</h2>
                 <p className="mt-5 text-[16px] leading-7 text-[#625E68]">In the KRAS G12C demo case, two candidates rank closely. Select a candidate to see the evidence behind its score.</p>
-                <Link href="/lab/results" className="mt-6 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the demo case →</Link>
+                <Link href={data.shot.caseHref} className="mt-6 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the demo case →</Link>
               </div>
               <ProductShot data={data.shot} />
             </div>

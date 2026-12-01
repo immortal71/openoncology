@@ -80,25 +80,25 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const trialQuery = useQuery({
 		queryKey: ["clinical-trials", resultId],
 		queryFn: () => api.getClinicalTrials(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const immunoQuery = useQuery({
 		queryKey: ["immunotherapy", resultId],
 		queryFn: () => api.getImmunotherapyProfile(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const signatureQuery = useQuery({
 		queryKey: ["signatures", resultId],
 		queryFn: () => api.getMutationalSignature(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const combinationQuery = useQuery({
 		queryKey: ["combinations", resultId],
 		queryFn: () => api.getCombinationTherapy(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const generateCustomDrug = async () => {
@@ -175,7 +175,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	return (
 		<div className={atlasSans.variable}>
-			<CaseWorkspace key={params.id} ws={ws} backHref="/submit" backLabel="Submit" initialView={searchParams.get("view") ?? undefined} initialCandidate={searchParams.get("candidate") ?? undefined} />
+			<CaseWorkspace key={params.id} ws={ws} backHref={isDemo ? "/" : "/submit"} backLabel={isDemo ? "Home" : "Submit"} initialView={searchParams.get("view") ?? undefined} initialCandidate={searchParams.get("candidate") ?? undefined} />
 			{!isDemo && <div className={`mx-auto max-w-[1440px] space-y-4 px-4 pb-8 sm:px-9 ${ink}`}>
 				<SampleQCCard qc={sampleQC} />
 				<details className={card}>
