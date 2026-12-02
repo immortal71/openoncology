@@ -202,7 +202,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
           <div className={`${wrap} pointer-events-none absolute inset-x-0 top-5 hidden justify-end lg:flex`}>
             <p className="text-[12px] leading-[18px] text-[#625E68]">Illustrative evidence pathway · demo case</p>
           </div>
-          <div className={`${wrap} pointer-events-none relative flex flex-col justify-center pb-7 pt-10 lg:h-[clamp(470px,calc(100svh-340px),560px)] lg:pb-10 lg:pt-2`}>
+          <div className={`${wrap} pointer-events-none relative flex flex-col justify-center pb-7 pt-10 lg:h-[clamp(470px,calc(100svh-340px),560px)] lg:pb-2 lg:pt-[96px]`}>
             <div className="pointer-events-auto max-w-[560px] lg:w-[46%]">
               <h1
                 id="hero-title"
@@ -211,10 +211,10 @@ export function AtlasHome({ data }: { data: AtlasData }) {
               >
                 Tumor mutations, matched to cancer drug evidence.
               </h1>
-              <p data-hero-in className="mt-5 max-w-[32rem] text-pretty text-[17px] leading-[1.55] text-[#4A4652] lg:text-[18px] lg:leading-[28px]">
+              <p data-hero-in className="mt-6 max-w-[32rem] text-pretty text-[17px] leading-[1.55] text-[#4A4652] lg:text-[18px] lg:leading-[28px]">
                 Sequencing labs and oncology teams can review ranked drug candidates alongside the evidence and gaps behind each match.
               </p>
-              <div data-hero-in className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3">
+              <div data-hero-in className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-3">
                 <Link href={data.demoHref} className={primaryBtn}>
                   Submit case files
                   <ArrowRight size={16} aria-hidden="true" />
@@ -224,7 +224,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                   {newTab}
                 </a>
               </div>
-              <p data-hero-in className="flex flex-wrap items-center mt-8 gap-x-2 gap-y-1 text-[12px] text-[#625E68]">
+              <p data-hero-in className="flex flex-wrap items-center mt-6 gap-x-2 gap-y-1 text-[12px] text-[#625E68]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#69518C]" />
                 <span>Research prototype</span>
                 <span aria-hidden="true" className="hidden sm:inline">
