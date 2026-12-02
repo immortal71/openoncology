@@ -9,7 +9,8 @@ import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { EvidenceRibbon, type ThreadNode } from "@/components/atlas/evidence-ribbon";
-import { ProductShot, type ShotData } from "@/components/atlas/product-shot";
+import type { ShotData } from "@/components/atlas/product-shot";
+import { ProofStructure } from "@/components/atlas/proof-structure";
 import { WorkspaceLoop } from "@/components/atlas/product-loop";
 import type { StepVisualData } from "@/components/atlas/step-visuals";
 import { ClosingThread, StoryThread } from "@/components/atlas/story-thread";
@@ -223,7 +224,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                   {newTab}
                 </a>
               </div>
-              <p data-hero-in className="flex flex-wrap items-center mt-5 gap-x-2 gap-y-1 text-[12px] text-[#625E68]">
+              <p data-hero-in className="flex flex-wrap items-center mt-8 gap-x-2 gap-y-1 text-[12px] text-[#625E68]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#69518C]" />
                 <span>Research prototype</span>
                 <span aria-hidden="true" className="hidden sm:inline">
@@ -264,7 +265,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                 <p className="mt-5 text-[16px] leading-7 text-[#625E68]">In the KRAS G12C demo case, two candidates rank closely. Select a candidate to see the evidence behind its score.</p>
                 <Link href="/lab/results" className="mt-6 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the demo case →</Link>
               </div>
-              <ProductShot data={data.shot} />
+              <ProofStructure data={data.shot} />
             </div>
           </div>
         </section>
