@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { Pill, ShieldCheck } from "lucide-react";
 import type { ShotData } from "@/components/atlas/product-shot";
+import { NEAR_TIE, type WsCandidate } from "@/lib/workspace";
 import { sendLink, type LinkDetail, type LinkKey } from "@/components/atlas/story-thread";
 import { THREAD_X } from "@/components/atlas/proof-constants";
 import type { DrugKey, Look } from "@/components/atlas/hero-3d-scene";
@@ -25,10 +26,18 @@ function drugKey(name: string): DrugKey | null {
 const LIT = "rounded-[4px] bg-[#E9E1FA] shadow-[0_0_0_4px_#E9E1FA]";
 const CELL = "transition-[background-color,box-shadow] duration-150";
 
-export function ProofStructure({ data, look = "ink" }: { data: ShotData; look?: Look }) {
+export function ProofStructure({ data, look = "ink", onSelect }: { data: ShotData; look?: Look; onSelect?: (id: string) => void }) {
   const { ws, list, caseHref } = data;
   const rows = list.filter((c) => drugKey(c.name));
-  const [id, setId] = useState(rows[0]?.id ?? "");
+  const [id, setOwnId] = useState(rows[0]?.id ?? "");
+  const select = useRef(onSelect);
+  useEffect(() => {
+    select.current = onSelect;
+  }, [onSelect]);
+  const setId = (next: string) => {
+    setOwnId(next);
+    select.current?.(next);
+  };
   const [flash, setFlash] = useState<string | null>(null);
   const [link, setLink] = useState<LinkDetail>({ key: null });
   const shot = useRef<HTMLDivElement>(null);
@@ -58,7 +67,8 @@ export function ProofStructure({ data, look = "ink" }: { data: ShotData; look?: 
       io?.disconnect();
       window.clearTimeout(timer);
       setFlash(null);
-      setId(pickId);
+      setOwnId(pickId);
+      select.current?.(pickId);
       window.scrollTo({ top: frame.getBoundingClientRect().top + window.scrollY - 96, behavior: instant ? "auto" : "smooth" });
       row.focus({ preventScroll: true });
       if (instant) return;
@@ -112,7 +122,7 @@ export function ProofStructure({ data, look = "ink" }: { data: ShotData; look?: 
       <p className="mt-1 text-[13px] text-[#625E68]">
         KRAS G12C · Crystal structure {STRUCTURE[key].pdb} ({STRUCTURE[key].res} Å) · Drag to rotate
       </p>
-      <div className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E0D8] bg-[#FDFCFA] shadow-[0_1px_2px_rgba(60,50,30,0.04),0_12px_32px_-18px_rgba(60,50,30,0.12)]">
+      <div className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E0D8] bg-[#FDFCFA] shadow-[0_0_0_1px_rgba(60,50,30,0.02),0_2px_4px_rgba(60,50,30,0.04),0_12px_24px_-6px_rgba(60,50,30,0.08),0_32px_64px_-24px_rgba(60,50,30,0.18)]">
         <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)_72px] items-center gap-4 border-b border-[#ECE8E1] bg-[#F8F6F1] px-4 py-2.5 text-[12px] font-medium text-[#8A8590]">
           <span className="pl-11">Candidate</span>
           <span>Variant</span>
@@ -175,6 +185,66 @@ export function ProofStructure({ data, look = "ink" }: { data: ShotData; look?: 
           View the demo case →
         </Link>
       </div>
+    </div>
+  );
+}
+
+type Field = { label: string; value: (c: WsCandidate, ws: ShotData["ws"]) => string; compare: boolean };
+
+const FIELDS: Field[] = [
+  { label: "Approval", value: (c) => c.approval.label, compare: true },
+  { label: "OncoKB", value: (c, ws) => { const level = variantFor(c, ws)?.level; return level ? `Level ${level.code}` : "Not recorded"; }, compare: true },
+  { label: "Sources", value: (c) => (c.sources.length ? c.sources.map((s) => s.replace(/\s+assoc\.?\s*[\d.]+$/, "")).join(" · ") : "None recorded"), compare: true },
+  { label: "OpenTargets", value: (c) => c.opentargets?.toFixed(2) ?? "Not recorded", compare: true },
+  { label: "Mechanism", value: (c) => c.mechanism ?? "Not recorded", compare: false },
+];
+
+function variantFor(c: WsCandidate, ws: ShotData["ws"]) {
+  return ws.variants.find((v) => c.matched.some((t) => t.toUpperCase() === v.name.toUpperCase()));
+}
+
+function joinWords(words: string[]) {
+  if (words.length < 2) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+export function ProofEvidence({ data, id }: { data: ShotData; id?: string }) {
+  const { ws, list } = data;
+  const rows = list.filter((c) => drugKey(c.name));
+  const current = rows.find((c) => c.id === id) ?? rows[0];
+  const other = rows.find((c) => c.id !== current?.id);
+  if (!current) return null;
+
+  const compared = other ? FIELDS.filter((f) => f.compare) : [];
+  const differs = new Set(compared.filter((f) => f.value(current, ws) !== f.value(other!, ws)).map((f) => f.label));
+  const same = compared.filter((f) => !differs.has(f.label)).map((f) => f.label === "OncoKB" ? "OncoKB level" : f.label.toLowerCase());
+  const gap = other && current.score != null && other.score != null ? Math.abs(current.score - other.score) : null;
+
+  return (
+    <div className="mt-10 border-t border-[#E4E0D8] pt-6" aria-live="polite">
+      <p className="text-[13px] text-[#8A8590]">Evidence for the selected candidate</p>
+      <p className="mt-1 text-[18px] font-semibold tracking-[-0.01em] text-[#221E2B]">
+        {current.name}
+        <span className="font-normal text-[#8A8590]"> · rank {list.indexOf(current) + 1}</span>
+      </p>
+      <dl className="mt-4 divide-y divide-[#ECE8E1] border-y border-[#ECE8E1] text-[14px] leading-5">
+        {FIELDS.map((f) => (
+          <div key={f.label} className="grid grid-cols-[104px_minmax(0,1fr)] gap-4 py-2.5">
+            <dt className="text-[#8A8590]">{f.label}</dt>
+            <dd className={differs.has(f.label) ? "font-medium text-[#221E2B]" : "text-[#615B69]"}>
+              {f.value(current, ws)}
+              {differs.has(f.label) && other ? <span className="font-normal text-[#8A8590]"> vs {f.value(other, ws)}</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {other ? (
+        <p className="mt-4 text-[13px] leading-5 text-[#615B69]">
+          {same.length ? `Same ${joinWords(same)} as ${other.name}. ` : ""}
+          {differs.size ? `Only ${joinWords([...differs])} ${differs.size > 1 ? "differ" : "differs"}. ` : ""}
+          {gap != null && gap < NEAR_TIE ? `The scores are ${gap.toFixed(2)} apart, within the ${NEAR_TIE.toFixed(2)} near-tie margin, so treat the order as close.` : ""}
+        </p>
+      ) : null}
     </div>
   );
 }

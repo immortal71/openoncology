@@ -10,7 +10,7 @@ import { useGSAP } from "@gsap/react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { EvidenceRibbon, type ThreadNode } from "@/components/atlas/evidence-ribbon";
 import type { ShotData } from "@/components/atlas/product-shot";
-import { ProofStructure } from "@/components/atlas/proof-structure";
+import { ProofEvidence, ProofStructure } from "@/components/atlas/proof-structure";
 import { WorkspaceLoop } from "@/components/atlas/product-loop";
 import type { StepVisualData } from "@/components/atlas/step-visuals";
 import { ClosingThread, StoryThread } from "@/components/atlas/story-thread";
@@ -167,6 +167,7 @@ const FAQ = [
 
 export function AtlasHome({ data }: { data: AtlasData }) {
   const root = useRef<HTMLDivElement>(null);
+  const [proofId, setProofId] = useState<string>();
   const headline = useRef<HTMLHeadingElement>(null);
   const story = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLDivElement>(null);
@@ -264,8 +265,9 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                 <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Why did Sotorasib rank first?</h2>
                 <p className="mt-5 text-[16px] leading-7 text-[#625E68]">In the KRAS G12C demo case, two candidates rank closely. Select a candidate to see the evidence behind its score.</p>
                 <Link href="/lab/results" className="mt-6 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the demo case →</Link>
+                <ProofEvidence data={data.shot} id={proofId} />
               </div>
-              <ProofStructure data={data.shot} />
+              <ProofStructure data={data.shot} onSelect={setProofId} />
             </div>
           </div>
         </section>
