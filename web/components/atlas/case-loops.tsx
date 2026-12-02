@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
+import { useGSAP } from "@gsap/react";
 import { GAP_LABELS, type GapState, type WsCase } from "@/lib/workspace";
+
+gsap.registerPlugin(ScrambleTextPlugin, useGSAP);
 
 const INK = "#24212B";
 const MUTED = "#625E68";
@@ -9,82 +14,188 @@ const RULE = "#E2DEE6";
 const VIOLET = "#69518C";
 const AMBER = "#AD7629";
 const AMBER_TEXT = "#8A5A17";
-const SPEED = 18;
-const VIEW_H = 214;
 const SEQUENCING = new Set(["Allele fraction (VAF)", "Read depth"]);
 
 type Motion = { moving: boolean; paused: boolean };
+type Gap = WsCase["gaps"][number];
 
-function Loop({ label, motion, children }: { label: string; motion: Motion; children: React.ReactNode }) {
-  const view = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const copy = useRef<HTMLDivElement>(null);
-  const anim = useRef<Animation | null>(null);
+const SHORT_FIELD: Record<string, string> = { "Allele fraction (VAF)": "VAF", "Read depth": "Read depth" };
+const LABEL_TONE = "#8A8592";
+
+function Receipt({ ws, fields, motion, inView }: { ws: WsCase; fields: Gap[]; motion: Motion; inView: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const tl = useRef<gsap.core.Timeline | null>(null);
+  const total = SEQUENCING.size * ws.variants.length;
+  const supplied = total - fields.length * ws.variants.length;
+  const stampTone = PILL[fields[0]?.state ?? "not_supplied"];
+  const stamp = fields.length ? `${fields.map((f) => (f.item === "Allele fraction (VAF)" ? "VAF" : "depth")).join(" · ")} ${GAP_LABELS[fields[0].state].toLowerCase()}` : null;
+
+  useGSAP(
+    () => {
+      const el = root.current;
+      if (!motion.moving || !el) return;
+      const slip = el.querySelector<HTMLElement>("[data-slip]");
+      const lines = gsap.utils.toArray<HTMLElement>("[data-line]", el);
+      const mark = el.querySelector<HTMLElement>("[data-stamp]");
+
+      gsap.set(slip, { opacity: 0, y: 16 });
+      gsap.set(lines, { opacity: 0, x: -6 });
+      if (mark) gsap.set(mark, { opacity: 0, scale: 1.6, rotate: -12 });
+
+      const t = gsap.timeline({ paused: true });
+      t.to(slip, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" });
+      t.to(lines, { opacity: 1, x: 0, duration: 0.28, stagger: 0.06, ease: "power2.out" }, "-=0.25");
+      if (mark) t.to(mark, { opacity: 1, scale: 1, rotate: -4, duration: 0.32, ease: "back.out(2.4)" }, "+=0.1");
+      if (slip && mark) t.to(slip, { x: 1.5, duration: 0.05, yoyo: true, repeat: 3, ease: "none" }, "<0.22");
+      tl.current = t;
+
+      return () => {
+        tl.current = null;
+      };
+    },
+    { scope: root, dependencies: [motion.moving] },
+  );
+
+  useEffect(() => {
+    if (inView && tl.current && tl.current.progress() === 0) tl.current.play();
+  }, [inView, motion.moving]);
+
+  const rule = <hr className="my-4 border-0 border-t border-dashed border-[#D8D3DC]" />;
+  const section = (text: string) => (
+    <p data-line className="font-mono text-[11px] uppercase tracking-[0.08em]" style={{ color: LABEL_TONE }}>
+      {text}
+    </p>
+  );
+
+  return (
+    <div ref={root} role="region" aria-label="Variant calls as received" className="pt-5">
+      <div data-slip className="relative rounded-t-[10px] bg-white px-6 pt-6 shadow-[0_1px_2px_rgba(60,50,30,0.05),0_18px_40px_-20px_rgba(60,50,30,0.25)]">
+        <div data-line className="flex items-baseline justify-between gap-4">
+          <p className="text-[15px] font-semibold" style={{ color: INK }}>
+            Variant file received
+          </p>
+          <span className="font-mono text-[12px]" style={{ color: LABEL_TONE }}>
+            Demo case
+          </span>
+        </div>
+        <p data-line className="mt-1 text-[13px]" style={{ color: LABEL_TONE }}>
+          {ws.title} · {ws.tumor}
+        </p>
+        {rule}
+        {section(`Variants · ${ws.variants.length}`)}
+        <dl className="mt-1 font-mono text-[13px] leading-5">
+          {ws.variants.map((v) => {
+            const meta = [v.classification, v.level ? `OncoKB ${v.level.code}` : null, v.targetable === null ? null : v.targetable ? "targetable" : "not targetable"].filter(Boolean);
+            return (
+              <div data-line key={v.key} className="py-1.5">
+                <div className="flex justify-between gap-4">
+                  <dt style={{ color: INK }}>
+                    {v.gene} {v.short}
+                  </dt>
+                  <dd style={{ color: MUTED }}>{v.hgvs}</dd>
+                </div>
+                {meta.length ? (
+                  <p className="text-[12px]" style={{ color: LABEL_TONE }}>
+                    {meta.join(" · ")}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
+        </dl>
+        {rule}
+        {section("Quality fields")}
+        <dl className="mt-1 font-mono text-[13px] leading-5">
+          {ws.variants.flatMap((v) =>
+            fields.map((f) => (
+              <div data-line key={`${v.key}-${f.item}`} className="flex justify-between gap-4 py-1">
+                <dt style={{ color: INK }}>
+                  {SHORT_FIELD[f.item] ?? f.item} · {v.gene}
+                </dt>
+                <dd style={{ color: MUTED }}>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">{GAP_LABELS[f.state]}</span>
+                </dd>
+              </div>
+            )),
+          )}
+        </dl>
+        {rule}
+        <div data-line className="flex items-baseline justify-between gap-4 font-mono text-[13px] font-semibold" style={{ color: INK }}>
+          <span>Quality fields supplied</span>
+          <span>
+            {supplied} of {total}
+          </span>
+        </div>
+        {stamp ? (
+          <p
+            data-stamp
+            aria-hidden="true"
+            className="mt-4 inline-block -rotate-[4deg] rounded-[6px] border-[1.5px] px-3 py-1.5 font-mono text-[12px] uppercase tracking-[0.08em]"
+            style={{ borderColor: stampTone.rule, color: stampTone.fg }}
+          >
+            {stamp}
+          </p>
+        ) : null}
+        <div aria-hidden="true" className="-mx-6 mt-6 h-[7px] bg-[radial-gradient(circle_at_7px_100%,#F7F5F0_5px,transparent_5.5px)] bg-[length:14px_7px] bg-repeat-x" />
+      </div>
+    </div>
+  );
+}
+
+const SCRAMBLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const DIM = 0.38;
+
+function Audit({ label, motion, signoff, children }: { label: string; motion: Motion; signoff: React.RefObject<HTMLElement | null>; children: React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const tl = useRef<gsap.core.Timeline | null>(null);
   const hold = useRef(motion.paused);
   hold.current = motion.paused;
 
-  useLayoutEffect(() => {
-    const t = track.current;
-    const c = copy.current;
-    if (!motion.moving || !t || !c) return;
-    let a: Animation | null = null;
-    const start = () => {
-      const h = c.offsetHeight;
-      if (!h) return;
-      const at = a ? (a.currentTime as number) / ((a.effect?.getTiming().duration as number) || 1) : 0;
-      a?.cancel();
-      const duration = (h / SPEED) * 1000;
-      a = t.animate([{ transform: "translateY(0)" }, { transform: `translateY(-${h}px)` }], { duration, iterations: Infinity, easing: "linear" });
-      a.currentTime = (at % 1) * duration;
-      if (hold.current) a.pause();
-      anim.current = a;
-    };
-    start();
-    let lastH = c.offsetHeight;
-    const ro = new ResizeObserver(() => {
-      if (c.offsetHeight === lastH) return;
-      lastH = c.offsetHeight;
-      start();
-    });
-    ro.observe(c);
-    return () => {
-      ro.disconnect();
-      a?.cancel();
-      anim.current = null;
-    };
-  }, [motion.moving]);
+  useGSAP(
+    () => {
+      const el = root.current;
+      if (!motion.moving || !el) return;
+      const rows = gsap.utils.toArray<HTMLElement>("[data-audit-row]", el);
+      const pills = rows.map((r) => r.querySelector<HTMLElement>("[data-audit-pill]")!);
+      const labels = pills.map((p) => p.dataset.label ?? "");
+      const blank = () => pills.forEach((p, i) => (p.textContent = "·".repeat(labels[i].length)));
+      const mark = (row: HTMLElement | null) => rows.forEach((r) => r.toggleAttribute("data-reading", r === row));
+
+      blank();
+      gsap.set(rows, { opacity: DIM });
+      const t = gsap.timeline({ repeat: -1, paused: hold.current, delay: 0.4 });
+      rows.forEach((row, i) => {
+        t.call(() => mark(row));
+        t.to(row, { opacity: 1, duration: 0.2, ease: "power1.out" });
+        t.to(pills[i], { duration: 0.55, ease: "none", scrambleText: { text: labels[i], chars: SCRAMBLE, speed: 0.5, revealDelay: 0.15, tweenLength: false } }, "<");
+        t.to({}, { duration: 0.25 });
+      });
+      t.call(() => mark(null));
+      if (signoff.current) {
+        t.fromTo(signoff.current, { boxShadow: "0 0 0 0 rgba(173,118,41,0.45)" }, { boxShadow: "0 0 0 10px rgba(173,118,41,0)", duration: 1.1, ease: "power2.out" });
+      }
+      t.to({}, { duration: 2 });
+      t.to(rows, { opacity: DIM, duration: 0.4, ease: "power1.inOut" });
+      t.call(blank);
+      tl.current = t;
+
+      return () => {
+        tl.current = null;
+        mark(null);
+        pills.forEach((p, i) => (p.textContent = labels[i]));
+      };
+    },
+    { scope: root, dependencies: [motion.moving] },
+  );
 
   useEffect(() => {
-    const a = anim.current;
-    if (!a) return;
-    if (motion.paused) a.pause();
-    else a.play();
+    tl.current?.paused(motion.paused);
   }, [motion.paused, motion.moving]);
 
-  useEffect(() => {
-    const v = view.current;
-    if (!motion.moving || !v) return;
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => (e.target as HTMLElement).toggleAttribute("data-reading", e.isIntersecting)),
-      { root: v, rootMargin: "-41% 0px -57% 0px", threshold: 0 }
-    );
-    v.querySelectorAll("[data-row]").forEach((r) => io.observe(r));
-    return () => io.disconnect();
-  }, [motion.moving]);
-
   return (
-    <div
-      ref={view}
-      role="region"
-      aria-label={label}
-      tabIndex={motion.moving ? undefined : 0}
-      className={`relative outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#69518C] ${motion.moving ? "overflow-hidden" : "overflow-y-auto"} [mask-image:linear-gradient(to_bottom,transparent,#000_22px,#000_calc(100%-26px),transparent)]`}
-      style={{ height: VIEW_H }}
-    >
-      <div ref={track} className="will-change-transform">
-        <div ref={copy}>{children}</div>
-        {motion.moving ? <div aria-hidden="true">{children}</div> : null}
-      </div>
+    <div ref={root} role="region" aria-label={label} className="pt-3">
+      {children}
     </div>
   );
 }
@@ -102,29 +213,39 @@ const PILL: Record<Tone, { fg: string; bg: string; rule: string; label?: string 
   reviewed: { fg: VIOLET, bg: "rgba(105,81,140,0.12)", rule: VIOLET, label: "Reviewed" },
 };
 
-function Pill({ tone }: { tone: Tone }) {
+function Pill({ tone, audit = false }: { tone: Tone; audit?: boolean }) {
   const p = PILL[tone];
+  const text = p.label ?? GAP_LABELS[tone as GapState];
   return (
     <span className="inline-flex h-5 items-center whitespace-nowrap rounded-full px-2.5 font-mono text-[11px] uppercase leading-none tracking-[0.06em]" style={{ color: p.fg, background: p.bg }}>
-      {p.label ?? GAP_LABELS[tone as GapState]}
+      {audit ? (
+        <>
+          <span className="sr-only">{text}</span>
+          <span aria-hidden="true" data-audit-pill="" data-label={text.toUpperCase()}>
+            {text}
+          </span>
+        </>
+      ) : (
+        text
+      )}
     </span>
   );
 }
 
-function HumanTag({ done }: { done: boolean }) {
+function HumanTag({ done, tagRef }: { done: boolean; tagRef?: React.Ref<HTMLSpanElement> }) {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-[#24212B]/70 bg-white px-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.06em] text-[#24212B]">
+    <span ref={tagRef} className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-[5px] border border-[#24212B]/70 bg-white px-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.06em] text-[#24212B]">
       <span aria-hidden="true" className="h-[7px] w-[7px] rounded-full" style={{ background: done ? VIOLET : AMBER }} />
       {done ? "Reviewed" : "Waiting"}
     </span>
   );
 }
 
-function Row({ tone, title, comment, data = true, tag }: { tone: Tone; title: React.ReactNode; comment: string; data?: boolean; tag?: React.ReactNode }) {
+function Row({ tone, title, comment, tag, audit = false }: { tone: Tone; title: React.ReactNode; comment: string; tag?: React.ReactNode; audit?: boolean }) {
   return (
-    <div data-row={data ? "" : undefined} className="group grid grid-cols-[112px_minmax(0,1fr)] items-center gap-3 pb-1.5 font-mono text-[13px] leading-[20px]">
+    <div data-audit-row={audit ? "" : undefined} className="group grid grid-cols-[112px_minmax(0,1fr)] items-center gap-3 pb-1.5 font-mono text-[13px] leading-[20px]">
       <span className="flex justify-end">
-        {tag ?? <Pill tone={tone} />}
+        {tag ?? <Pill tone={tone} audit={audit} />}
       </span>
       <div
         className="min-w-0 rounded-[8px] border-l-2 px-3.5 py-1.5 transition-[background-color] duration-300 group-data-[reading]:bg-[#69518C]/[0.07]"
@@ -162,6 +283,7 @@ export function CaseLoops({ ws }: { ws: WsCase }) {
   const [reduce, setReduce] = useState(false);
   const [inView, setInView] = useState(false);
   const [paused, setPaused] = useState(false);
+  const sign = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -212,18 +334,7 @@ export function CaseLoops({ ws }: { ws: WsCase }) {
 
       <div className="mt-9 grid grid-cols-12 items-start gap-y-12 lg:gap-x-0">
         <Panel id="labs" title="Variant calls, as received" meta={`${ws.variants.length} variants in the file`} className="col-span-12 lg:col-span-5 lg:pr-8">
-          <Loop label="Variant calls as received, by variant" motion={motion}>
-            <div className="pt-3">
-              {ws.variants.map((v) => (
-                <div key={v.key}>
-                  <Row tone="in_file" title={`${v.gene}  ${v.short}`} comment={`${v.hgvs} · in the file`} />
-                  {fields.map((f) => (
-                    <Row key={f.item} tone={f.state} title={`${f.item} · ${v.gene}`} comment={f.note} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </Loop>
+          <Receipt ws={ws} fields={fields} motion={motion} inView={inView} />
         </Panel>
 
         <Panel
@@ -233,17 +344,15 @@ export function CaseLoops({ ws }: { ws: WsCase }) {
           className="col-span-12 lg:col-span-7 lg:border-l lg:border-[#E2DEE6] lg:pl-8"
           footer={
             <div className="border-t pt-3" style={{ borderColor: RULE }}>
-              <Row tone={ws.reviewed ? "reviewed" : "pending"} title="Oncologist sign-off" comment={ws.reviewed ? "checked by an oncologist" : "needs an oncologist · nothing is acted on until then"} data={false} tag={<HumanTag done={Boolean(ws.reviewed)} />} />
+              <Row tone={ws.reviewed ? "reviewed" : "pending"} title="Oncologist sign-off" comment={ws.reviewed ? "checked by an oncologist" : "needs an oncologist · nothing is acted on until then"} tag={<HumanTag done={Boolean(ws.reviewed)} tagRef={sign} />} />
             </div>
           }
         >
-          <Loop label="Gaps the hospital reviews before acting" motion={motion}>
-            <div className="pt-3">
-              {review.map((g) => (
-                <Row key={`${g.item}-${g.scope ?? ""}`} tone={g.state} title={g.scope ? `${g.item} · ${g.scope}` : g.item} comment={g.note} />
-              ))}
-            </div>
-          </Loop>
+          <Audit label="Gaps the hospital reviews before acting" motion={motion} signoff={sign}>
+            {review.map((g) => (
+              <Row key={`${g.item}-${g.scope ?? ""}`} audit tone={g.state} title={g.scope ? `${g.item} · ${g.scope}` : g.item} comment={g.note} />
+            ))}
+          </Audit>
         </Panel>
       </div>
     </div>
