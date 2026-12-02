@@ -536,8 +536,8 @@ export function ClosingThread({ wrap, art, target }: { wrap: React.RefObject<HTM
   if (!geo) return null;
   return (
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 hidden overflow-visible md:block" width={geo.w} height={geo.h} viewBox={`0 0 ${geo.w} ${geo.h}`}>
-      <path ref={path} d={geo.d} pathLength={1} fill="none" stroke="#B9A8EC" strokeWidth="1.75" strokeLinecap="round" style={{ strokeDasharray: 1, strokeDashoffset: 1 }} />
-      <circle cx={geo.s.x} cy={geo.s.y} r="6" fill="#25202F" stroke="#B9A8EC" strokeWidth="2.5" />
+      <path ref={path} d={geo.d} pathLength={1} fill="none" stroke={STROKE} strokeWidth="1.75" strokeLinecap="round" style={{ strokeDasharray: 1, strokeDashoffset: 1 }} />
+      <circle cx={geo.s.x} cy={geo.s.y} r="6" fill="#F7F5F0" stroke={STROKE} strokeWidth="2.5" />
     </svg>
   );
 }

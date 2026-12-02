@@ -49,6 +49,7 @@ function heroStrands(sources: string[]) {
 }
 
 const wrap = "mx-auto w-full max-w-[1280px] px-5 md:px-10";
+const panel = "rounded-[20px] bg-[#08090A] shadow-[0_0_0_1px_rgba(8,9,10,0.06),0_24px_48px_-24px_rgba(8,9,10,0.35)] lg:rounded-[28px]";
 const h2 = "text-balance text-[30px] font-semibold leading-[1.1] tracking-[-0.035em] text-[#24212B] sm:text-[36px] lg:text-[40px] lg:leading-[46px]";
 const label = "text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#625E68]";
 const aside = "max-w-[30rem] text-pretty text-[17px] leading-[1.6] text-[#4A4652] lg:col-span-5 lg:col-start-7";
@@ -141,14 +142,14 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
           <dt className="border-l-2 border-[#F7F5F0] pl-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#F7F5F0]">Not clinically validated</dt>
           <dd className="mt-2 max-w-[60ch] text-[15px] leading-[1.6] text-[#F7F5F0]/85">
             The level sets a drug&apos;s group; a weighted evidence score ranks drugs within it. A hard benchmark gates every change: the expected drugs for a set of curated cases must rank in the top three, with no false positives. It doesn&apos;t test clinical outcomes.{" "}
-            <a href={`${METHODS_URL}#benchmark-methodology`} target="_blank" rel="noreferrer" className="whitespace-nowrap font-medium text-[#DCD2F7] underline decoration-[#DCD2F7]/40 underline-offset-4 hover:decoration-[#DCD2F7]">
+            <a href={`${METHODS_URL}#benchmark-methodology`} target="_blank" rel="noreferrer" className="whitespace-nowrap font-medium text-[#F7F8F8] underline decoration-white/30 underline-offset-4 hover:decoration-white">
               Benchmark methodology
               {newTab}
             </a>
           </dd>
         </div>
         <div className="lg:col-span-6 lg:col-start-7">
-          <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#B9B1C9]">Sources</dt>
+          <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#8A8F98]">Sources</dt>
           <dd className="mt-2 max-w-[60ch] text-[15px] leading-[1.6] text-[#F7F5F0]/85">
             It can query {SOURCES.map((s) => s.name).join(", ")}.{used.length ? <> This demo result used {used.join(", ")}.</> : null}
           </dd>
@@ -292,16 +293,19 @@ export function AtlasHome({ data }: { data: AtlasData }) {
         </div>
       </section>
 
-            <section id="workspace" data-dark aria-labelledby="workspace-title" className="scroll-mt-[88px] bg-[#151419] py-20 lg:py-28">
-        <div className={wrap}>
-          <div className="lg:px-12">
-            <WorkspaceLoop data={data.shot} />
+      <section id="workspace" aria-labelledby="workspace-title" className="scroll-mt-[88px] px-4 lg:px-6">
+        <div data-dark className={panel}>
+          <div className={`${wrap} py-20 lg:py-28`}>
+            <div className="lg:px-12">
+              <WorkspaceLoop data={data.shot} />
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="methods" data-dark aria-labelledby="methods-title" className="scroll-mt-[88px] bg-[#25202F] py-16 text-[#F7F5F0] lg:py-24">
-        <div className={wrap}>
+      <section id="methods" aria-labelledby="methods-title" className="scroll-mt-[88px] px-4 pt-4 lg:px-6 lg:pt-6">
+        <div data-dark className={`${panel} text-[#F7F5F0]`}>
+        <div className={`${wrap} py-16 lg:py-24`}>
           <SectionHead id="methods-title" title="Every ranking follows a published rule." dark wide>
             Drugs are grouped by their OncoKB level, then ranked within the group by a weighted evidence score. The figure shows the mapping; its limits follow, starting with: not clinically validated.
           </SectionHead>
@@ -322,16 +326,17 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                   className="group flex h-full min-w-0 flex-col py-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F5F0]"
                 >
                   <span className="flex items-center justify-between gap-4">
-                    <span className="text-[18px] font-semibold tracking-[-0.02em] decoration-[#B9A8EC]/60 underline-offset-[5px] group-hover:underline">{t}</span>
-                    <ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-[#B9A8EC] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                    <span className="text-[18px] font-semibold tracking-[-0.02em] decoration-white/40 underline-offset-[5px] group-hover:underline">{t}</span>
+                    <ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-[#8A8F98] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   </span>
                   <span className="mt-2 block text-[14.5px] leading-relaxed text-[#F7F5F0]/70">{d}</span>
-                  <span className="mt-auto break-words pt-4 font-mono text-[12.5px] text-[#C7BBF2]">{file}</span>
+                  <span className="mt-auto break-words pt-4 font-mono text-[12.5px] text-[#8A8F98]">{file}</span>
                   {newTab}
                 </a>
               </li>
             ))}
           </ul>
+        </div>
         </div>
       </section>
 
@@ -366,14 +371,14 @@ export function AtlasHome({ data }: { data: AtlasData }) {
         </div>
       </section>
 
-      <section data-dark aria-labelledby="close-title" className="bg-[#25202F] text-[#F7F5F0]">
-        <div ref={closing} className="relative overflow-hidden">
+      <section aria-labelledby="close-title">
+        <div ref={closing} className="relative overflow-hidden border-t border-[#E2DEE6] text-[#24212B]">
           <div ref={closingArt} className="pointer-events-none absolute inset-y-0 left-[40%] right-0 hidden [mask-image:linear-gradient(to_bottom,transparent,#000_18%,#000_80%,transparent)] md:block">
-            <EvidenceRibbon layout="hero" tone="dark" threads={56} trace={false} className="absolute inset-0" />
+            <EvidenceRibbon layout="hero" threads={56} weight={0.6} trace={false} className="absolute inset-0" />
           </div>
           <ClosingThread wrap={closing} art={closingArt} target={closingCta} />
           <div className={`${wrap} relative py-20 lg:py-28`}>
-            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#F7F5F0]/70">Illustrative case · KRAS G12C, non-small cell lung cancer</p>
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#625E68]">Illustrative case · KRAS G12C, non-small cell lung cancer</p>
             <h2 id="close-title" className="mt-5 max-w-[760px] text-balance text-[40px] font-semibold leading-[1.03] tracking-[-0.04em] sm:text-[56px] lg:text-[68px]">
               Follow the evidence from variant to drug.
             </h2>
@@ -382,7 +387,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                 ref={closingCta}
                 data-spine-dock=""
                 href={data.demoHref}
-                className="group inline-flex h-12 items-center gap-2 rounded-[8px] bg-[#B9A8EC] px-6 text-[15px] font-semibold text-[#25202F] transition-[background-color,transform] duration-150 hover:bg-[#CFC2F5] active:scale-[0.96] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F5F0]"
+                className={primaryBtn}
               >
                 {CTA_LABEL}
                 <ArrowRight size={16} aria-hidden="true" />
@@ -397,7 +402,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                     href={href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1 text-[15px] font-medium text-[#E6E1EE] underline decoration-[#E6E1EE]/30 underline-offset-[5px] hover:decoration-[#E6E1EE] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F7F5F0]"
+                    className={textLink}
                   >
                     {t} <ArrowUpRight size={15} aria-hidden="true" />
                     {newTab}
@@ -409,11 +414,11 @@ export function AtlasHome({ data }: { data: AtlasData }) {
         </div>
       </section>
 
-      <footer data-dark className="bg-[#1C1825] text-[#F7F5F0]">
+      <footer className="border-t border-[#E2DEE6] text-[#24212B]">
         <div className={`${wrap} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:gap-6`}>
           <div className="lg:col-span-6">
             <p className="text-[15px] font-semibold">OpenOncology</p>
-            <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-[#F7F5F0]/70">Open-source tumor evidence matching for sequencing labs and hospital oncology teams.</p>
+            <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-[#625E68]">Open-source tumor evidence matching for sequencing labs and hospital oncology teams.</p>
           </div>
           {[
             { h: "Product", l: [["Get early access", data.demoHref, false], ["How it works", "#how-it-works", false]] },
@@ -421,14 +426,14 @@ export function AtlasHome({ data }: { data: AtlasData }) {
             { h: "Methods & source", l: [["Methods", METHODS_URL, true], ["GitHub", REPO_URL, true], ["Report an issue", `${REPO_URL}/issues`, true], ["MIT license", `${REPO_URL}/blob/main/LICENSE`, true]] },
           ].map((g) => (
             <div key={g.h} className="lg:col-span-2">
-              <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#B6A9CC]">{g.h}</p>
+              <p className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#625E68]">{g.h}</p>
               <ul className="mt-3">
                 {g.l.map(([t, href, ext]) => (
                   <li key={t as string}>
                     <a
                       href={href as string}
                       {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}
-                      className="inline-flex min-h-[44px] items-center text-[14px] text-[#F7F5F0]/80 transition-colors duration-150 hover:text-[#F7F5F0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F7F5F0]"
+                      className="inline-flex min-h-[44px] items-center text-[14px] text-[#4A4652] transition-colors duration-150 hover:text-[#24212B] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#24212B]"
                     >
                       {t}
                       {ext ? newTab : null}
@@ -439,8 +444,8 @@ export function AtlasHome({ data }: { data: AtlasData }) {
             </div>
           ))}
         </div>
-        <div className="border-t border-[#F7F5F0]/10">
-          <p className={`${wrap} py-5 text-[13px] leading-[1.6] text-[#B9B1C9]`}>MIT license · Research prototype, not a medical device · Every result needs oncologist review · The demo is a sample case, not a real patient</p>
+        <div className="border-t border-[#E2DEE6]">
+          <p className={`${wrap} py-5 text-[13px] leading-[1.6] text-[#625E68]`}>MIT license · Research prototype, not a medical device · Every result needs oncologist review · The demo is a sample case, not a real patient</p>
         </div>
       </footer>
 
