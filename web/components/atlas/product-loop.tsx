@@ -6,14 +6,13 @@ import { useReducedMotion } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { TrackMark } from "@/components/brand/marks";
 import type { ShotData } from "@/components/atlas/product-shot";
-import { GAP_LABELS } from "@/lib/workspace";
 
 type Cursor = { x: number; y: number; ms: number; down: boolean; hand: boolean; shown: boolean };
 
 const STEPS = [
-  { title: "Pick a candidate", body: "Select a ranked therapy and its evidence follows: biomarker, OncoKB level and the sources that were checked.", ms: 4200 },
-  { title: "Compare the near-tie", body: "Adagrasib sits 0.01 behind Sotorasib. Scores rank candidates within this case. They are not response probabilities.", ms: 4800 },
-  { title: "Open the gaps", body: "Everything the result doesn't contain is listed: missing allele fraction and depth, lookups that weren't stored.", ms: 6200 },
+  { title: "Trace a candidate", body: "Sotorasib ranks first. Its card shows KRAS G12C, the OncoKB level for that variant and the listed providers.", ms: 4200 },
+  { title: "Compare the near-tie", body: "Sotorasib scores 0.98 and Adagrasib 0.97. These are case ranking scores. The saved result does not explain the gap.", ms: 4800 },
+  { title: "Review the evidence summary", body: "See the candidate, its matched variant and the recorded OpenTargets association. The saved result lists providers without a source citation.", ms: 6200 },
 ];
 
 const C = {
@@ -157,15 +156,22 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
   const ref = (key: string) => (el: HTMLElement | null) => {
     targets.current[key] = el;
   };
-  const gapRows = open ? ws.gaps : ws.gaps.slice(0, 2);
+  const summary = [
+    { item: "Candidate", value: selected.name },
+    { item: "Matched variant", value: variant?.name },
+    { item: "ChEMBL ID", value: selected.chembl },
+    { item: "OpenTargets association", value: selected.opentargets?.toFixed(2) },
+    { item: "Saved source citation", value: "Unavailable" },
+  ].filter(row => row.value);
+  const summaryRows = open ? summary : summary.slice(0, 2);
 
   return (
     <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-16">
       <div className="min-w-0">
         <h2 id="workspace-title" className={tone === "light" ? "text-[28px] font-semibold leading-[1.15] tracking-[-0.02em]" : "text-[24px] font-[480] leading-[1.2] tracking-[0.01em]"} style={{ color: L.text }}>
-          Every candidate and its evidence.
+          Follow the KRAS G12C shortlist.
           <br />
-          Every gap, written down.
+          See the evidence and its limits.
         </h2>
         <ol className="mt-12 border-t" style={{ borderColor: L.rule }}>
           {STEPS.map((s, i) => {
@@ -199,7 +205,7 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
           className="mt-8 inline-block text-[16px] font-[480] underline underline-offset-[5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B9A8EC]"
           style={{ color: L.text, textDecorationColor: L.line }}
         >
-          Explore the demo case
+          Open the full case
         </Link>
       </div>
 
@@ -217,7 +223,7 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
               <span style={{ color: C.dim }}>/</span>
               <span className="truncate">{ws.title}</span>
             </span>
-            <span className="rounded-full px-2 py-0.5 text-[10.5px]" style={{ color: C.dim, boxShadow: `inset 0 0 0 1px ${C.rule}` }}>Demo case</span>
+            <span className="rounded-full px-2 py-0.5 text-[10.5px]" style={{ color: C.dim, boxShadow: `inset 0 0 0 1px ${C.rule}` }}>Example case</span>
           </div>
 
           <div
@@ -277,19 +283,19 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
 
               <div ref={gapsCard} className="rounded-[10px] p-1.5" style={{ background: C.card, boxShadow: open ? `inset 0 0 0 1px rgba(224,179,110,0.35)` : `inset 0 0 0 1px ${C.rule}` }}>
                 <div ref={ref("gaps-head")} className="flex items-center justify-between px-2.5 pb-1 pt-1.5 text-[11px]">
-                  <span style={{ color: C.dim }}>Gaps · not in this result</span>
-                  <span className="tabular-nums" style={{ color: C.amber }}>{ws.gaps.length}</span>
+                  <span style={{ color: C.dim }}>Evidence summary</span>
+                  <span className="tabular-nums" style={{ color: C.amber }}>{summary.length}</span>
                 </div>
-                {gapRows.map((g) => (
-                  <div key={`${g.item}-${g.scope ?? ""}`} className="flex animate-[oo-fade_240ms_ease-out] items-center justify-between gap-3 px-2.5 py-[7px]">
+                {summaryRows.map((row) => (
+                  <div key={row.item} className="flex animate-[oo-fade_240ms_ease-out] items-center justify-between gap-3 px-2.5 py-[7px]">
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: C.amber }} />
-                      <span className="truncate text-[12px]">{g.item}{g.scope ? <span style={{ color: C.dim }}> · {g.scope}</span> : null}</span>
+                      <span className="truncate text-[12px]">{row.item}</span>
                     </span>
-                    <span className="shrink-0 text-[11px]" style={{ color: C.amber }}>{GAP_LABELS[g.state]}</span>
+                    <span className="shrink-0 text-[11px]" style={{ color: C.amber }}>{row.value}</span>
                   </div>
                 ))}
-                {!open && ws.gaps.length > 2 ? <p className="px-2.5 pb-1.5 pt-0.5 text-[11px]" style={{ color: C.dim }}>{ws.gaps.length - 2} more</p> : null}
+                {!open && summary.length > 2 ? <p className="px-2.5 pb-1.5 pt-0.5 text-[11px]" style={{ color: C.dim }}>{summary.length - 2} more</p> : null}
               </div>
               <div className="h-10" />
             </div>
@@ -315,7 +321,7 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
           ) : null}
         </div>
         <figcaption className="mx-auto mt-3 flex max-w-[480px] items-center justify-between gap-3 font-mono text-[11.5px] uppercase tracking-[0.04em]" style={{ color: L.dim }}>
-          <span><span className="hidden sm:inline">Fig 0.1 · </span>Demo case · not a patient</span>
+          <span><span className="hidden sm:inline">Fig 0.1 · </span>Candidate evidence review</span>
           {!still ? (
             <button
               type="button"
@@ -329,7 +335,7 @@ export function WorkspaceLoop({ data, tone = "dark" }: { data: ShotData; tone?: 
           ) : null}
         </figcaption>
         <p className="sr-only">
-          Walkthrough of the KRAS G12C demo case: selecting Sotorasib and Adagrasib shows each one&apos;s evidence and their near-tie, then the gaps card opens to list {ws.gaps.length} items the result does not contain.
+          The KRAS G12C demo shows the matched variant and listed providers for Sotorasib and Adagrasib, their near-tie, and an evidence summary for the selected candidate. The saved result lists providers without a source citation.
         </p>
       </figure>
     </div>

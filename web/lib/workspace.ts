@@ -7,6 +7,10 @@ import { groupByTier, tierInfo, type TherapyGroup, type TierInfo } from "@/lib/t
 export const NEAR_TIE = 0.02;
 
 export type CaseMutation = {
+  vaf?: number | null;
+  depth?: number | null;
+  clinvar_id?: string | null;
+  cosmic_id?: string | null;
   gene?: string;
   hgvs?: string;
   classification?: string | null;
@@ -21,7 +25,10 @@ export type CaseResult = {
   status?: string;
   cancer_type: string;
   plain_language_summary?: string | null;
-  patient_summary?: { what_next?: string[] } | null;
+  patient_summary?: {
+    what_next?: string[];
+    top_drugs?: { drug_name?: string; approval_status?: string }[];
+  } | null;
   mutations: CaseMutation[];
   oncologist_reviewed?: boolean;
   cosmic_sample_count?: number | null;
@@ -47,6 +54,7 @@ export type WsCandidate = {
   tier: string;
   tierInfo: TierInfo;
   approval: Approval;
+  summaryIndication?: string | null;
   mechanism: string | null;
   chembl: string | null;
   matched: string[];
@@ -57,6 +65,10 @@ export type WsCandidate = {
 };
 
 export type WsVariant = {
+  vaf: number | null;
+  depth: number | null;
+  clinvarId: string | null;
+  cosmicId: string | null;
   key: string;
   gene: string;
   hgvs: string;
@@ -102,12 +114,27 @@ export const GAP_LABELS: Record<GapState, string> = {
 
 const TUMOR_SHORT: Record<string, string> = { "non-small cell lung cancer": "NSCLC" };
 
+const fraction = new Intl.NumberFormat("en", { style: "percent", maximumSignificantDigits: 4 });
+
+export function variantMeasurements(v: WsVariant) {
+  const rows: { label: string; value: string; href?: string }[] = [];
+  if (v.vaf !== null) rows.push({ label: "Allele fraction (VAF)", value: fraction.format(v.vaf) });
+  if (v.depth !== null) rows.push({ label: "Read depth", value: String(v.depth) });
+  if (v.clinvarId) rows.push({ label: "ClinVar ID", value: v.clinvarId, href: "https://www.ncbi.nlm.nih.gov/clinvar/?term=" + encodeURIComponent(v.clinvarId) });
+  if (v.cosmicId) rows.push({ label: "COSMIC ID", value: v.cosmicId, href: "https://cancer.sanger.ac.uk/cosmic/search?q=" + encodeURIComponent(v.cosmicId) });
+  return rows;
+}
+
 function toVariant(m: CaseMutation): WsVariant | null {
   if (!m.gene || !m.hgvs) return null;
   const change = parseProteinChange(m.hgvs);
   const short = change?.short ?? m.hgvs;
   return {
     key: `${m.gene}-${m.hgvs}`,
+    vaf: m.vaf ?? null,
+    depth: m.depth ?? null,
+    clinvarId: m.clinvar_id?.trim() || null,
+    cosmicId: m.cosmic_id?.trim() || null,
     gene: m.gene,
     hgvs: m.hgvs,
     short,
@@ -145,10 +172,16 @@ function toCandidate(c: CaseCandidate, rank: number): WsCandidate {
 
 function gapsFor(result: CaseResult, variants: WsVariant[]): WsGap[] {
   const gaps: WsGap[] = [
-    { item: "Allele fraction (VAF)", scope: null, state: "not_supplied", note: "Not part of this result" },
-    { item: "Read depth", scope: null, state: "not_supplied", note: "Not part of this result" },
     { item: "ClinVar review status", scope: null, state: "not_supplied", note: "Not part of this result" },
   ];
+  for (const [field, item] of [["vaf", "Allele fraction (VAF)"], ["depth", "Read depth"]] as const) {
+    const missing = variants.filter(v => v[field] === null);
+    if (missing.length && missing.length === variants.length) {
+      gaps.push({ item, scope: null, state: "not_supplied", note: "No value recorded for any variant" });
+    } else {
+      for (const v of missing) gaps.push({ item, scope: v.name, state: "not_supplied", note: "No value recorded for this variant" });
+    }
+  }
   if (result.cosmic_sample_count == null) gaps.push({ item: "COSMIC count", scope: null, state: "not_supplied", note: "No value in this result" });
   if (result.cbioportal_data == null) gaps.push({ item: "cBioPortal cohort data", scope: null, state: "not_supplied", note: "No value in this result" });
   for (const v of variants) {
@@ -168,7 +201,19 @@ export function buildCase(result: CaseResult, candidates: CaseCandidate[], opts:
   const lead = variants.find((v) => v.targetable) ?? variants[0] ?? null;
   const ranked = [...candidates]
     .sort((a, b) => (b.rank_score ?? -1) - (a.rank_score ?? -1))
-    .map((c, i) => toCandidate(c, i + 1));
+    .map((c, i) => {
+      const candidate = toCandidate(c, i + 1);
+      const name = candidate.name.trim().toLowerCase();
+      const summaries = result.patient_summary?.top_drugs?.filter(row => {
+        const listed = row.drug_name?.trim().toLowerCase();
+        return listed === name || listed?.replace(/\s+\([^()]+\)$/, "") === name;
+      });
+      if (summaries?.length === 1 && candidate.approval.approved) {
+        const summaryApproval = parseApproval(summaries[0].approval_status);
+        if (summaryApproval.approved) candidate.summaryIndication = summaryApproval.qualifier;
+      }
+      return candidate;
+    });
   const scored = ranked.filter((c): c is WsCandidate & { score: number } => c.score !== null);
   const nearTies = scored.slice(1).flatMap((c, i) => (scored[i].score - c.score < NEAR_TIE ? [{ name: c.name, above: scored[i].name }] : []));
   return {
@@ -188,6 +233,11 @@ export function buildCase(result: CaseResult, candidates: CaseCandidate[], opts:
     summary: result.plain_language_summary?.trim() || null,
     nextSteps: result.patient_summary?.what_next ?? [],
   };
+}
+
+export function matchedVariants(ws: WsCase, candidate: WsCandidate): WsVariant[] {
+  const terms = new Set(candidate.matched.map(term => term.trim().toUpperCase()));
+  return ws.variants.filter(variant => terms.has(variant.name.toUpperCase()));
 }
 
 export function levelApplies(c: WsCandidate, lead: WsVariant | null): boolean {

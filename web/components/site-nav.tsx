@@ -6,8 +6,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Github, Menu, X } from "lucide-react";
 import { LogoAnimated } from "@/components/ui/logo-animated";
 import { cn } from "@/lib/utils";
+import { DEMO_ID } from "@/lib/demo-data";
 
-const REDESIGNED_PREFIXES = ["/lab", "/submit"];
+const REDESIGNED_PREFIXES = ["/lab", "/submit", "/atlas"];
 const MARKETING_ROUTES = ["/lab/landing", "/lab/hero-a", "/lab/hero-b", "/lab/hero-c", "/lab/direction-a", "/lab/direction-b", "/lab/site", "/lab/atlas"];
 const DARK_ROUTES = ["/lab/hero-a"];
 const GITHUB_URL = "https://github.com/immortal71/openoncology";
@@ -82,8 +83,8 @@ export function SiteNav() {
   if (APP_ROUTES.includes(pathname) || pathname.startsWith("/results/")) return null;
   const dark = DARK_ROUTES.includes(pathname);
   const light = !dark && REDESIGNED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const marketing = MARKETING_ROUTES.includes(pathname);
-  const atlas = pathname === "/lab/atlas";
+  const atlas = pathname === "/atlas" || pathname === "/lab/atlas";
+  const marketing = atlas || MARKETING_ROUTES.includes(pathname);
   const link = dark
     ? linkClass.replace("text-oo-ink-2", "text-white/65").replace("hover:text-oo-ink", "hover:text-white")
     : atlas
@@ -110,7 +111,7 @@ export function SiteNav() {
               <a href="#how-it-works" className={link}>
                 How it works
               </a>
-              {pathname === "/lab/atlas" ? (
+              {atlas ? (
                 <>
                   <a href="#labs" className={link}>
                     For labs
@@ -135,7 +136,7 @@ export function SiteNav() {
               </a>
             </div>
             <Link
-              href="/lab/results"
+              href={`/results/${DEMO_ID}`}
               className={cn(
                 "inline-flex h-11 items-center rounded-md border px-4 text-[14px] font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oo-hema",
                 dark
@@ -148,7 +149,7 @@ export function SiteNav() {
               <span className="sm:hidden">Demo</span>
               <span className="hidden sm:inline">View the demo case</span>
             </Link>
-            <MobileMenu links={pathname === "/lab/atlas" ? ATLAS_LINKS : NAV_LINKS} />
+            <MobileMenu links={atlas ? ATLAS_LINKS : NAV_LINKS} />
           </div>
         ) : null}
       </div>

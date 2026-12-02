@@ -10,6 +10,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { Upload, FileText, Dna, CheckCircle, AlertCircle } from "lucide-react";
 import { api } from "@/lib/api";
+import { DEMO_ID } from "@/lib/demo-data";
 import { atlasSans } from "@/lib/atlas-font";
 import { focus, ink, line, muted, surface } from "@/components/workspace/parts";
 
@@ -148,6 +149,9 @@ export default function SubmitPage() {
             <p className={`mt-2 text-[15px] leading-[22px] ${muted}`}>
               Enter the cancer type and attach both files to start analysis.
             </p>
+            <Link href={`/results/${DEMO_ID}`} className={`mt-2 inline-block text-sm font-medium text-[#513C68] underline underline-offset-4 ${focus}`}>
+              View demo results
+            </Link>
           </Rise>
 
 

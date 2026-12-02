@@ -12,8 +12,10 @@ import ImmunoPanel from "@/components/ImmunoPanel";
 import SignatureCard from "@/components/SignatureCard";
 import CombinationTable from "@/components/CombinationTable";
 import SampleQCCard, { type SampleQC } from "@/components/SampleQCCard";
-import { DEMO_RESULTS, DEMO_REPURPOSING, DEMO_ID } from "@/lib/demo-data";
-import { CaseWorkspace } from "@/components/workspace/case-workspace";
+import { DEMO_RESULTS, DEMO_ID } from "@/lib/demo-data";
+import { PublicCaseReport } from "@/components/workspace-wire/concept-a-phase-2";
+import type { CaseAudit } from "@/components/workspace-wire/case-audit";
+import { featuredCase } from "@/lib/featured-case";
 import { buildCase } from "@/lib/workspace";
 import { atlasSans } from "@/lib/atlas-font";
 import { focus, ink, line, muted, surface } from "@/components/workspace/parts";
@@ -67,8 +69,8 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	const repurposingQuery = useQuery<any>({
 		queryKey: ["repurposing", resultId],
-		queryFn: () => isDemo ? Promise.resolve(DEMO_REPURPOSING) : api.getRepurposing(resultId),
-		enabled: Boolean(isComplete && resultId),
+		queryFn: () => api.getRepurposing(resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const nearbyQuery = useQuery({
@@ -80,25 +82,25 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const trialQuery = useQuery({
 		queryKey: ["clinical-trials", resultId],
 		queryFn: () => api.getClinicalTrials(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const immunoQuery = useQuery({
 		queryKey: ["immunotherapy", resultId],
 		queryFn: () => api.getImmunotherapyProfile(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const signatureQuery = useQuery({
 		queryKey: ["signatures", resultId],
 		queryFn: () => api.getMutationalSignature(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const combinationQuery = useQuery({
 		queryKey: ["combinations", resultId],
 		queryFn: () => api.getCombinationTherapy(resultId),
-		enabled: Boolean(isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
 	const generateCustomDrug = async () => {
@@ -167,7 +169,15 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const patientWhatNext: string[] = patientSummary?.what_next || [];
 
 	const pdfBase = `/api/results/${params.id}`;
-	const ws = buildCase({ ...data, mutations, submission_id: data.submission_id || params.id }, candidates, { demo: isDemo });
+	const ws = isDemo ? featuredCase : buildCase({ ...data, mutations, submission_id: data.submission_id || params.id }, candidates);
+	const audit: CaseAudit = isDemo ? {} : {
+		recommendation_state: data.recommendation_state,
+		excluded_candidates: data.excluded_candidates,
+		evidence_provenance: repurposingQuery.data?.evidence_provenance?.recommendations_withheld
+			? repurposingQuery.data.evidence_provenance
+			: data.evidence_provenance ?? repurposingQuery.data?.evidence_provenance,
+		algorithm_version: data.algorithm_version ?? repurposingQuery.data?.algorithm_version,
+	};
 
 	if (repurposingQuery.isError) {
 		return <main className="p-8">Unable to load ranked candidates. <button className="underline" onClick={() => repurposingQuery.refetch()}>Retry</button></main>;
@@ -175,10 +185,10 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	return (
 		<div className={atlasSans.variable}>
-			<CaseWorkspace key={params.id} ws={ws} backHref="/submit" backLabel="Submit" initialView={searchParams.get("view") ?? undefined} initialCandidate={searchParams.get("candidate") ?? undefined} />
+			<PublicCaseReport key={params.id} ws={ws} audit={audit} sampleQC={sampleQC} preferred={searchParams.get("candidate") ?? undefined} initialView={searchParams.get("view") ?? undefined} />
 			{!isDemo && <div className={`mx-auto max-w-[1440px] space-y-4 px-4 pb-8 sm:px-9 ${ink}`}>
-				<SampleQCCard qc={sampleQC} />
-				<details className={card}>
+				<div id="sample-quality" className="scroll-mt-48"><SampleQCCard qc={sampleQC} /></div>
+				{!audit.evidence_provenance?.recommendations_withheld && <details className={card}>
 					<summary className="cursor-pointer font-medium">Additional reports and analyses</summary>
 					<div className="mt-5 space-y-6">
 				{/* ── Patient Summary ─────────────────────────────────── */}
@@ -393,7 +403,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 					<CombinationTable combinations={combinationQuery.data.combinations} />
 				)}
 
-			</div></details></div>}
+			</div></details>}</div>}
 		</div>
 	);
 }
