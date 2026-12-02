@@ -4,6 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
+import { Pill, ShieldCheck } from "lucide-react";
 import type { ShotData } from "@/components/atlas/product-shot";
 import { sendLink, type LinkDetail, type LinkKey } from "@/components/atlas/story-thread";
 import { THREAD_X } from "@/components/atlas/proof-constants";
@@ -111,44 +112,62 @@ export function ProofStructure({ data, look = "ink" }: { data: ShotData; look?: 
       <p className="mt-1 text-[13px] text-[#625E68]">
         KRAS G12C · Crystal structure {STRUCTURE[key].pdb} ({STRUCTURE[key].res} Å) · Drag to rotate
       </p>
-      <div role="radiogroup" aria-label="Candidates" className="mt-4 divide-y divide-[#E2DEE6] border-y border-[#E2DEE6]">
-        {rows.map((c, index) => {
-          const on = c.id === current.id;
-          const v = ws.variants.find((item) => c.matched.some((t) => t.toUpperCase() === item.name.toUpperCase()));
-          const drugLit = lit("drug") && link.id === c.id;
-          return (
-            <button
-              key={c.id}
-              id={`shot-row-${c.id}`}
-              ref={(el) => {
-                refs.current[c.id] = el;
-              }}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              tabIndex={on ? 0 : -1}
-              onClick={() => setId(c.id)}
-              onKeyDown={(e) => onKey(e, index)}
-              onMouseOver={(e) => sendLink(rowLink(e.target, c.id))}
-              onMouseLeave={() => sendLink({ key: null })}
-              onFocus={() => sendLink({ key: "drug", id: c.id })}
-              onBlur={() => sendLink({ key: null })}
-              className={`grid w-full scroll-mt-28 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_56px] items-center gap-4 px-1 py-3 text-left text-[15px] outline-none transition-colors duration-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#69518C] motion-reduce:transition-none ${on ? "text-[#24212B]" : "text-[#625E68] hover:text-[#24212B]"} ${flash === c.id ? "bg-[#E9E1FA]" : ""} ${drugLit ? "shadow-[inset_0_0_0_1px_rgba(105,81,140,0.45)]" : ""}`}
-            >
-              <span className="flex items-center gap-3 font-medium">
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${on ? "bg-[#69518C]" : "border border-[#B9B4C2]"}`} />
-                {c.name}
-              </span>
-              <span data-link="variant">
-                <span className={`${CELL} ${lit("variant") ? LIT : ""}`}>{v?.short ?? v?.name ?? "Not recorded"}</span>
-              </span>
-              <span data-link="evidence">
-                <span className={`${CELL} ${lit("evidence") ? LIT : ""}`}>{v?.level?.short ?? "Not recorded"}</span>
-              </span>
-              <span className="text-right tabular-nums">{c.score?.toFixed(2) ?? "—"}</span>
-            </button>
-          );
-        })}
+      <div className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E0D8] bg-[#FDFCFA] shadow-[0_1px_2px_rgba(60,50,30,0.04),0_12px_32px_-18px_rgba(60,50,30,0.12)]">
+        <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)_72px] items-center gap-4 border-b border-[#ECE8E1] bg-[#F8F6F1] px-4 py-2.5 text-[12px] font-medium text-[#8A8590]">
+          <span className="pl-11">Candidate</span>
+          <span>Variant</span>
+          <span>Evidence</span>
+          <span className="text-right">Score</span>
+        </div>
+        <div role="radiogroup" aria-label="Candidates" className="divide-y divide-[#ECE8E1]">
+          {rows.map((c, index) => {
+            const on = c.id === current.id;
+            const v = ws.variants.find((item) => c.matched.some((t) => t.toUpperCase() === item.name.toUpperCase()));
+            const drugLit = lit("drug") && link.id === c.id;
+            const pdb = STRUCTURE[drugKey(c.name)!].pdb;
+            return (
+              <button
+                key={c.id}
+                id={`shot-row-${c.id}`}
+                ref={(el) => {
+                  refs.current[c.id] = el;
+                }}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                tabIndex={on ? 0 : -1}
+                onClick={() => setId(c.id)}
+                onKeyDown={(e) => onKey(e, index)}
+                onMouseOver={(e) => sendLink(rowLink(e.target, c.id))}
+                onMouseLeave={() => sendLink({ key: null })}
+                onFocus={() => sendLink({ key: "drug", id: c.id })}
+                onBlur={() => sendLink({ key: null })}
+                className={`group relative grid w-full scroll-mt-28 grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,1fr)_72px] items-center gap-4 px-4 py-3.5 text-left text-[15px] outline-none transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#69518C] motion-reduce:transition-none ${flash === c.id ? "bg-[#E9E1FA]" : on ? "bg-[#F3F0EA] text-[#221E2B]" : "text-[#615B69] hover:bg-[#F8F6F1] hover:text-[#221E2B]"} ${drugLit ? "shadow-[inset_0_0_0_1px_rgba(105,81,140,0.45)]" : ""}`}
+              >
+                <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[2px] bg-[#221E2B] transition-opacity duration-200 ${on ? "opacity-100" : "opacity-0"}`} />
+                <span className="flex min-w-0 items-center gap-3">
+                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${on ? "border-[#221E2B] bg-[#221E2B] text-[#F7F5F0]" : "border-[#E4E0D8] bg-[#FDFCFA] text-[#8A8590] group-hover:border-[#CFCAC1] group-hover:text-[#615B69]"}`}>
+                    <Pill className="h-[15px] w-[15px]" strokeWidth={1.75} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium leading-5">{c.name}</span>
+                    <span className="block font-mono text-[11px] leading-4 text-[#857F8C]">PDB {pdb}</span>
+                  </span>
+                </span>
+                <span data-link="variant" className="font-mono text-[13px]">
+                  <span className={`${CELL} ${lit("variant") ? LIT : ""}`}>{v?.short ?? v?.name ?? "Not recorded"}</span>
+                </span>
+                <span data-link="evidence">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border border-[#E4E0D8] bg-[#FDFCFA] py-0.5 pl-1.5 pr-2.5 text-[12px] font-medium text-[#221E2B] ${CELL} ${lit("evidence") ? LIT : ""}`}>
+                    <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-[#615B69]" strokeWidth={2} />
+                    {v?.level?.short ?? "Not recorded"}
+                  </span>
+                </span>
+                <span className={`text-right text-[17px] font-semibold tabular-nums tracking-[-0.01em] ${on ? "text-[#221E2B]" : "text-[#615B69]"}`}>{c.score?.toFixed(2) ?? "—"}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="mt-3 flex items-baseline justify-between gap-6 text-[13px] leading-5 text-[#625E68]">
         <p>The structures show where each drug binds. They do not explain the scores, which rank candidates within this case and are not response probabilities.</p>
