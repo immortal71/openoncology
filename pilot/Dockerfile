@@ -13,5 +13,8 @@ COPY pilot/ /app/pilot/
 
 ENV PYTHONPATH=/app/api:/app
 
+RUN useradd --system --no-create-home --uid 10001 pilot
+USER pilot
+
 EXPOSE 10000
 CMD ["sh", "-c", "uvicorn pilot.app:app --host 0.0.0.0 --port ${PORT:-10000}"]
