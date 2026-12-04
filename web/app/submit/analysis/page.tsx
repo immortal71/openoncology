@@ -65,6 +65,7 @@ function RealAnalysis({ id }: { id: string }) {
   const router = useRouter();
   const [status, setStatus] = useState<SubmissionStatus>("queued");
   const [failMsg, setFailMsg] = useState<string | null>(null);
+  const [qcWithheld, setQcWithheld] = useState(false);
   const [stalled, setStalled] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,6 +85,7 @@ function RealAnalysis({ id }: { id: string }) {
         }
         if (s === "failed") {
           setFailMsg(res.message ?? "Analysis failed. Check the file formats and try again.");
+          setQcWithheld(res.recommendation_state === "withheld_qc");
           return;
         }
         attempts.current += 1;
@@ -115,7 +117,7 @@ function RealAnalysis({ id }: { id: string }) {
     return (
       <Rise className={`rounded-[24px] border border-[#D9B8AE] bg-[#FBF1EE] p-6 text-center sm:p-8`}>
         <AlertCircle size={36} aria-hidden="true" className="mx-auto mb-3 text-[#9E4A3A]" />
-        <h1 className="text-[20px] font-semibold text-[#7A3326]">Analysis failed</h1>
+        <h1 className="text-[20px] font-semibold text-[#7A3326]">{qcWithheld ? "Ranking withheld after quality check" : "Analysis failed"}</h1>
         <p className="mt-2 text-[14px] leading-[21px] text-[#9E4A3A]">{failMsg}</p>
         <Link href="/submit" className={`mt-5 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#69518C] underline-offset-4 hover:underline ${focus}`}>
           <ArrowLeft size={15} aria-hidden="true" /> Back to submit

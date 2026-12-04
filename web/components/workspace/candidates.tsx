@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Database, Info, Search, ArrowLeft } from "lucide-react";
 import { groupByTier } from "@/lib/therapy-groups";
-import { levelApplies, NEAR_TIE, type WsCandidate, type WsCase } from "@/lib/workspace";
+import { levelApplies, matchedVariants, NEAR_TIE, type WsCandidate, type WsCase } from "@/lib/workspace";
 import { Fade, focus, ink, label, line, linkText, Missing, muted } from "./parts";
 
 const candidateColumns = "grid grid-cols-[20px_minmax(0,1fr)_40px_12px] items-center gap-x-2 px-3";
@@ -25,7 +25,7 @@ function Block({ title, stacked, children }: { title: string; stacked: boolean; 
   );
 }
 
-export function CandidateDetail({ ws, c, compact, onSources, headRef }: { ws: WsCase; c: WsCandidate; compact: boolean; onSources: () => void; headRef?: React.Ref<HTMLParagraphElement> }) {
+export function CandidateDetail({ ws, c, compact, onSources, headRef, labReport = false }: { ws: WsCase; c: WsCandidate; compact: boolean; onSources: () => void; headRef?: React.Ref<HTMLParagraphElement>; labReport?: boolean }) {
   const applies = levelApplies(c, ws.lead);
   const approvalNote = c.approval.qualifier ? `indication: ${c.approval.qualifier}` : "indication not stored in this result";
   const identifier = c.chembl ? (
@@ -38,24 +38,45 @@ export function CandidateDetail({ ws, c, compact, onSources, headRef }: { ws: Ws
     </span>
   ) : null;
   if (!compact) {
-    const matchedTerms = new Set(c.matched.map(term => term.trim().toUpperCase()));
-    const matches = ws.variants.filter(v => matchedTerms.has(v.name.toUpperCase()));
+    const matches = matchedVariants(ws, c);
     const peers = ws.nearTies.flatMap(tie => tie.name === c.name ? [tie.above] : tie.above === c.name ? [tie.name] : []);
     const comparisonPeers = ws.candidates.filter(item => item.id !== c.id && peers.includes(item.name));
     const evidenceRow = "grid gap-1 border-b border-[#E9E6EA] py-3 sm:grid-cols-[128px_minmax(0,1fr)] sm:gap-4";
+    const sourceRecords = <div className={labReport ? "my-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-y border-[#E3DFE5] py-3" : "mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-[#F7F5F8] px-3 py-2"}>
+      <div className="flex items-start gap-2.5 text-[13px] text-[#514C59]"><Database size={15} className="mt-0.5 shrink-0" aria-hidden="true" /><div>
+        <p className={labReport ? "font-medium text-[#302935]" : ""}>{labReport ? `${c.sources.length} listed ${c.sources.length === 1 ? "provider" : "providers"} for ${c.name}` : c.sources.join(" · ") || "No sources listed"}</p>
+        {labReport && c.sources.length > 0 && <p className="mt-0.5">{c.sources.join(" · ")}</p>}
+        <p className="text-xs leading-5 text-[#625E68]">Exact citations were not stored.</p>
+      </div></div>
+      <button type="button" onClick={onSources} className={`inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-[13px] font-semibold text-[#513B70] hover:bg-[#EBE5F1] ${focus}`}>Inspect sources <ArrowRight size={14} aria-hidden="true" /></button>
+    </div>;
     return (
       <article className="min-w-0">
+        <div className={labReport ? "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1" : "contents"}>
         <h2 ref={headRef} tabIndex={-1} className="break-words text-[32px] font-semibold leading-[1.12] tracking-[-0.035em] text-[#24212B] outline-none sm:text-[38px]">{c.name}</h2>
+        {labReport && <div className="row-span-2 border-l border-[#DED8E3] pl-3 text-right sm:pl-5">
+          <p className="text-[12px] font-medium text-[#625E68]">Case score</p>
+          <p className="font-mono text-[23px] leading-tight tracking-tight text-[#514066]">{c.score?.toFixed(2) ?? "—"}</p>
+          <p className="text-xs text-[#625E68]">Rank {c.rank} of {ws.candidates.length}</p>
+        </div>}
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className={muted}>{matches.length ? "Matched variant" + (matches.length > 1 ? "s" : "") : "Case context"}</span>
           <span className="font-medium">{matches.map(v => v.name).join(", ") || ws.title}</span>
           <span className={muted}>· {ws.tumor}</span>
         </p>
-        <p className="mt-1.5 max-w-[62ch] text-[14px] leading-[22px] text-[#625E68]">{c.mechanism ?? "Mechanism not reported"}</p>
-        {comparisonPeers.length > 0 && <details key={c.id} className="group mt-4 border-y border-[#DED8E3]">
+        </div>
+        {labReport && <p className="mt-2 text-xs leading-5 text-[#625E68] lg:hidden">Scores rank candidates within this case. They do not estimate treatment response.</p>}
+        {labReport ? sourceRecords : <p className="mt-1.5 max-w-[62ch] text-[14px] leading-[22px] text-[#625E68]">{c.mechanism ?? "Mechanism not reported"}</p>}
+        {comparisonPeers.length > 0 && <details key={c.id} className={labReport ? "group rounded-lg border border-[#DDD4E8] bg-[#F7F4FA] px-3.5" : "group mt-4 border-y border-[#DED8E3]"} onKeyDown={event => {
+          if (!labReport || event.key !== "Escape" || !event.currentTarget.open) return;
+          event.preventDefault();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }}>
           <summary className={`flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm [&::-webkit-details-marker]:hidden ${focus}`}>
             <span className="text-[#625E68]">Near-tie</span>
             <span className="font-medium">Compare with {comparisonPeers.map(peer => peer.name).join(", ")}</span>
+            {labReport && <span className="font-mono text-xs tabular-nums text-[#62536F]">{[c, ...comparisonPeers].map(item => item.score?.toFixed(2) ?? "—").join(" / ")}</span>}
             <ChevronDown size={15} aria-hidden="true" className="ml-auto text-[#69518C] group-open:rotate-180" />
           </summary>
           {comparisonPeers.map(peer => {
@@ -74,18 +95,18 @@ export function CandidateDetail({ ws, c, compact, onSources, headRef }: { ws: Ws
               </table>
             );
           })}
-          <p className="border-t border-[#E6E0E8] bg-[#FBFAF8] px-3 py-2 text-xs leading-5 text-[#625E68]">Scores rank candidates within this case. They are not response probabilities.</p>
+          <p className="border-t border-[#E6E0E8] px-3 py-2 text-xs leading-5 text-[#625E68]">{labReport ? "The saved result does not explain how much each input contributed to the score difference." : "Scores rank candidates within this case. They are not response probabilities."}</p>
         </details>}
         <section className="mt-7 border-y border-[#DCD7DF] py-4" aria-label="Matching evidence">
           <h3 className="text-[17px] font-semibold tracking-[-0.025em]">Why it appears</h3>
           <dl className="mt-1 text-[13.5px] leading-[21px]">
-            <div className={evidenceRow}>
+            {!labReport && <div className={evidenceRow}>
               <dt className={muted}>Case ranking</dt>
               <dd><strong>{c.rank} of {ws.candidates.length}</strong> · {c.score === null ? "Score not recorded" : `Score ${c.score.toFixed(2)}`}
                 <p className={muted}>Scores rank candidates within this case. They are not response probabilities.</p>
 
               </dd>
-            </div>
+            </div>}
             <div className={evidenceRow}>
               <dt className={muted}>Variant evidence</dt>
               <dd>{matches.length ? matches.map(v => <p key={v.key}>{v.name} · {v.level?.label ?? "Level not recorded"}</p>) : "No variant-specific level linked to this candidate."}</dd>
@@ -95,16 +116,13 @@ export function CandidateDetail({ ws, c, compact, onSources, headRef }: { ws: Ws
             <span className="mr-1 text-[13px] text-[#625E68]">Matched terms</span>
             {c.matched.map((term) => <span key={term} className="rounded-[4px] border border-[#E3DFE6] bg-[#FAF9FB] px-2 py-1 font-mono text-[12px] text-[#453C52]">{term}</span>)}
           </div> : <p className="mt-2 text-[14px] text-[#625E68]">Matched terms were not supplied.</p>}
-          <h4 className={`mt-4 text-[13px] ${muted}`}>Source records</h4>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-[#F7F5F8] px-3 py-2">
-            <p className="flex items-center gap-2 text-[13px] text-[#514C59]"><Database size={15} aria-hidden="true" /><span>{c.sources.join(" · ") || "No sources listed"}<span className="block text-xs leading-5 text-[#625E68]">Exact citations were not stored.</span></span></p>
-            <button type="button" onClick={onSources} className={`inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-[13px] font-semibold text-[#513B70] hover:bg-[#EBE5F1] ${focus}`}>Inspect sources <ArrowRight size={14} aria-hidden="true" /></button>
-          </div>
+          {!labReport && <><h4 className={`mt-4 text-[13px] ${muted}`}>Source records</h4>{sourceRecords}</>}
         </section>
         <dl className="divide-y divide-[#E9E6EA] text-[13.5px] leading-[21px]">
           <div className="grid gap-1 py-3 sm:grid-cols-[128px_1fr] sm:gap-4"><dt className={muted}>Approval</dt><dd>{c.approval.label} <span className={muted}>· {approvalNote}</span></dd></div>
 
           <div className="grid gap-1 py-3 sm:grid-cols-[128px_1fr] sm:gap-4"><dt className={muted}>Side effects</dt><dd>Not supplied in this result</dd></div>
+          {labReport && <div className={evidenceRow}><dt className={muted}>Mechanism</dt><dd>{c.mechanism ?? "Mechanism not reported"}</dd></div>}
           {identifier ? <div className="grid gap-1 py-3 sm:grid-cols-[128px_1fr] sm:gap-4"><dt className={muted}>Identifier</dt><dd>{identifier}</dd></div> : null}
         </dl>
       </article>
@@ -185,6 +203,7 @@ export function CandidatesView({
   compact = false,
   caseHref,
   threadIn = false,
+  labReport = false,
 }: {
   ws: WsCase;
   list: WsCandidate[];
@@ -195,6 +214,7 @@ export function CandidatesView({
   compact?: boolean;
   caseHref?: string;
   threadIn?: boolean;
+  labReport?: boolean;
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const box = useRef<HTMLDivElement>(null);
@@ -204,8 +224,16 @@ export function CandidatesView({
   const [search, setSearch] = useState("");
   const [mobileDetail, setMobileDetail] = useState(openDetail);
   useEffect(() => {
-    if (mobileDetail) head.current?.focus({ preventScroll: true });
+    if (mobileDetail && !window.matchMedia("(min-width: 1024px)").matches) head.current?.focus({ preventScroll: true });
   }, [mobileDetail]);
+  const previousActive = useRef(activeId);
+  useEffect(() => {
+    if (labReport && previousActive.current !== activeId) {
+      const selected = list.find(item => item.id === activeId);
+      if (selected && !selected.name.toLowerCase().includes(search.trim().toLowerCase())) setSearch("");
+    }
+    previousActive.current = activeId;
+  }, [activeId, labReport, list, search]);
   const filtered = search.trim() ? list.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase())) : list;
   const groups = groupByTier(filtered);
   const order = groups.flatMap((g) => g.items);
@@ -256,7 +284,7 @@ export function CandidatesView({
       const rad = Math.min(16, Math.abs(b - a) / 2);
       const d =
         threadIn && b > 6 && a - b > 12
-          ? `M${x} 0 V${bx.height} M${x} ${a - 6} Q${x} ${a} ${x - 6} ${a} H${start} M${x} ${b - 6} Q${x} ${b} ${x + 6} ${b} H${end}`
+          ? `M${x} 0 V${a - 6} Q${x} ${a} ${x - 6} ${a} H${start} M${x} ${b - 6} Q${x} ${b} ${x + 6} ${b} H${end}`
           : Math.abs(b - a) < 1
             ? `M${start} ${a} H${end}`
             : `M${start} ${a} H${x - rad} Q${x} ${a} ${x} ${a + dir * rad} V${b - dir * rad} Q${x} ${b} ${x + rad} ${b} H${end}`;
@@ -374,7 +402,7 @@ export function CandidatesView({
       </div>
       {c ? <div className={`min-w-0 p-5 lg:block lg:pl-14 ${compact ? "lg:py-5 lg:pr-6" : "lg:py-6 lg:pr-9"} ${!compact && !mobileDetail ? "hidden" : ""}`}>
         {!compact ? <button type="button" onClick={() => { setMobileDetail(false); requestAnimationFrame(() => refs.current[c.id]?.focus()); }} className={`mb-4 inline-flex min-h-10 items-center gap-2 text-[13px] lg:hidden ${linkText}`}><ArrowLeft size={14} />Ranked candidates</button> : null}
-        <CandidateDetail ws={ws} c={c} compact={compact} onSources={onSources} headRef={head} />
+        <CandidateDetail ws={ws} c={c} compact={compact} onSources={onSources} headRef={head} labReport={labReport} />
         {caseHref && c ? (
           <Link href={`${caseHref}?candidate=${encodeURIComponent(c.id)}`} className={`mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-[14px] lg:hidden ${linkText}`}>
             View the demo case <ArrowRight size={15} aria-hidden="true" />

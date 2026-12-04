@@ -12,8 +12,11 @@ import ImmunoPanel from "@/components/ImmunoPanel";
 import SignatureCard from "@/components/SignatureCard";
 import CombinationTable from "@/components/CombinationTable";
 import SampleQCCard, { type SampleQC } from "@/components/SampleQCCard";
-import { DEMO_RESULTS, DEMO_REPURPOSING, DEMO_ID } from "@/lib/demo-data";
-import { CaseWorkspace } from "@/components/workspace/case-workspace";
+import { presentSampleQC } from "@/lib/sample-qc";
+import { DEMO_RESULTS, DEMO_ID } from "@/lib/demo-data";
+import { PublicCaseReport } from "@/components/workspace-wire/concept-a-phase-2";
+import type { CaseAudit } from "@/components/workspace-wire/case-audit";
+import { featuredCase } from "@/lib/featured-case";
 import { buildCase } from "@/lib/workspace";
 import { atlasSans } from "@/lib/atlas-font";
 import { focus, ink, line, muted, surface } from "@/components/workspace/parts";
@@ -49,6 +52,29 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const [customBusy, setCustomBusy] = useState(false);
 	const [customError, setCustomError] = useState<string | null>(null);
 	const [nearbyOpen, setNearbyOpen] = useState(false);
+	const [downloadBusy, setDownloadBusy] = useState<"patient" | "oncologist" | null>(null);
+	const [downloadError, setDownloadError] = useState<string | null>(null);
+
+	const downloadReport = async (kind: "patient" | "oncologist") => {
+		setDownloadBusy(kind);
+		setDownloadError(null);
+		try {
+			const blob = kind === "patient"
+				? await api.getPatientLetterPdf(params.id)
+				: await api.getOncologistReportPdf(params.id);
+			if (blob.type !== "application/pdf") throw new Error("The report is not available as a PDF.");
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `${params.id}-${kind === "patient" ? "patient-letter" : "oncologist-report"}.pdf`;
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch (error) {
+			setDownloadError(error instanceof Error ? error.message : "Report download failed.");
+		} finally {
+			setDownloadBusy(null);
+		}
+	};
 
 	const { data, isLoading, isError, error } = useQuery<any>({
 		queryKey: ["results", params.id],
@@ -63,12 +89,13 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	const normalizedStatus = (data?.status || "").toLowerCase();
 	const isComplete = ["complete", "completed", "done"].includes(normalizedStatus) || Boolean(data && !data.status);
+	const qcReady = isDemo || presentSampleQC(data?.sample_qc).tone === "pass";
 	const resultId = data?.result_id || data?.submission_id || params.id;
 
 	const repurposingQuery = useQuery<any>({
 		queryKey: ["repurposing", resultId],
-		queryFn: () => isDemo ? Promise.resolve(DEMO_REPURPOSING) : api.getRepurposing(resultId),
-		enabled: Boolean(isComplete && resultId),
+		queryFn: () => api.getRepurposing(resultId),
+		enabled: Boolean(!isDemo && isComplete && qcReady && resultId),
 	});
 
 	const nearbyQuery = useQuery({
@@ -101,6 +128,28 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 		enabled: Boolean(!isDemo && isComplete && resultId),
 	});
 
+	const generateCustomDrug = async () => {
+		if (!resultId) return;
+		if (isDemo) {
+			router.push(`/custom-drug/${DEMO_ID}?demo=true`);
+			return;
+		}
+		setCustomBusy(true);
+		setCustomError(null);
+		try {
+			const created = await api.createDrugRequestFromResult(resultId);
+			saveOrderToLocalStorage(created.drug_request_id, {
+				target_gene: created.target_gene,
+				cancer_type: created.cancer_type,
+				result_id: resultId,
+			});
+			router.push(`/custom-drug/${created.drug_request_id}`);
+		} catch (e: unknown) {
+			setCustomError(e instanceof Error ? e.message : "Could not generate a custom-drug request.");
+			setCustomBusy(false);
+		}
+	};
+
 	if (isLoading) {
 		return <ResultsSkeleton />;
 	}
@@ -118,7 +167,22 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 		);
 	}
 
-	if (["failed", "error"].includes(normalizedStatus)) return <main className="p-8">Analysis failed. <Link href="/submit" className="underline">Return to submission</Link></main>;
+	if (["failed", "error"].includes(normalizedStatus)) {
+		const qcWithheld = data.recommendation_state === "withheld_qc";
+		return <main className="mx-auto max-w-3xl p-8">
+			<h1 className="text-xl font-semibold">{qcWithheld ? "Ranking withheld after quality check" : "Analysis failed"}</h1>
+			<p className="mt-2 text-sm">{data.message || "No result was produced for this submission."}</p>
+			{qcWithheld && <div className="mt-6"><SampleQCCard qc={data.sample_qc as SampleQC} /></div>}
+			<Link href="/submit" className="mt-6 inline-block underline">Return to submission</Link>
+		</main>;
+	}
+	if (!isDemo && isComplete && !qcReady) {
+		return <main className="mx-auto max-w-3xl p-8">
+			<h1 className="text-xl font-semibold">Ranking withheld after quality check</h1>
+			<p className="mt-2 text-sm">Sample quality has not been established for this result. No ranked candidates are available.</p>
+			<div className="mt-6"><SampleQCCard qc={data.sample_qc as SampleQC} /></div>
+		</main>;
+	}
 	if (!isComplete || repurposingQuery.isLoading) {
 		return <ResultsSkeleton />;
 	}
@@ -144,8 +208,15 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const patientExplanation: string = patientSummary?.explanation || data.plain_language_summary || data.summary || "";
 	const patientWhatNext: string[] = patientSummary?.what_next || [];
 
-	const pdfBase = `/api/results/${params.id}`;
-	const ws = buildCase({ ...data, mutations, submission_id: data.submission_id || params.id }, candidates, { demo: isDemo });
+	const ws = isDemo ? featuredCase : buildCase({ ...data, mutations, submission_id: data.submission_id || params.id }, candidates);
+	const audit: CaseAudit = isDemo ? {} : {
+		recommendation_state: data.recommendation_state,
+		excluded_candidates: data.excluded_candidates,
+		evidence_provenance: repurposingQuery.data?.evidence_provenance?.recommendations_withheld
+			? repurposingQuery.data.evidence_provenance
+			: data.evidence_provenance ?? repurposingQuery.data?.evidence_provenance,
+		algorithm_version: data.algorithm_version ?? repurposingQuery.data?.algorithm_version,
+	};
 
 	if (repurposingQuery.isError) {
 		return <main className="p-8">Unable to load ranked candidates. <button className="underline" onClick={() => repurposingQuery.refetch()}>Retry</button></main>;
@@ -153,10 +224,10 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	return (
 		<div className={atlasSans.variable}>
-			<CaseWorkspace key={params.id} ws={ws} backHref={isDemo ? "/" : "/submit"} backLabel={isDemo ? "Home" : "Submit"} initialView={searchParams.get("view") ?? undefined} initialCandidate={searchParams.get("candidate") ?? undefined} />
+			<PublicCaseReport key={params.id} ws={ws} audit={audit} sampleQC={sampleQC} preferred={searchParams.get("candidate") ?? undefined} initialView={searchParams.get("view") ?? undefined} />
 			{!isDemo && <div className={`mx-auto max-w-[1440px] space-y-4 px-4 pb-8 sm:px-9 ${ink}`}>
-				<SampleQCCard qc={sampleQC} />
-				<details className={card}>
+				<div id="sample-quality" className="scroll-mt-48"><SampleQCCard qc={sampleQC} /></div>
+				{!audit.evidence_provenance?.recommendations_withheld && <details className={card}>
 					<summary className="cursor-pointer font-medium">Additional reports and analyses</summary>
 					<div className="mt-5 space-y-6">
 				{/* ── Patient Summary ─────────────────────────────────── */}
@@ -173,15 +244,16 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</div>
 						{/* PDF download buttons */}
 						<div className="flex flex-wrap gap-3">
-							<a href={`${pdfBase}/patient-letter.pdf`} download className={primaryBtn}>
+							<button type="button" onClick={() => downloadReport("patient")} disabled={downloadBusy !== null} className={primaryBtn}>
 								<Download size={16} aria-hidden="true" />
-								Download simple letter (for me)
-							</a>
-							<a href={`${pdfBase}/oncologist-report.pdf`} download className={secondaryBtn}>
+								{downloadBusy === "patient" ? "Downloading…" : "Download simple letter (for me)"}
+							</button>
+							<button type="button" onClick={() => downloadReport("oncologist")} disabled={downloadBusy !== null} className={secondaryBtn}>
 								<FileText size={16} aria-hidden="true" />
-								Download full report for doctor
-							</a>
+								{downloadBusy === "oncologist" ? "Downloading…" : "Download full report for doctor"}
+							</button>
 						</div>
+						{downloadError && <p role="alert" className="w-full text-[13px] text-[#9E4A3A]">{downloadError}</p>}
 					</div>
 
 					{patientExplanation && <p className={`mt-4 text-[14.5px] leading-[22px] ${ink}`}>{patientExplanation}</p>}
@@ -214,7 +286,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						<p className={`text-[13.5px] font-medium ${ink}`}>Can we do something for this mutation profile?</p>
 						<p className={`mt-1 text-[13.5px] leading-[20px] ${muted}`}>
 							{hasActionable
-								? "Yes. We prioritize Layer 1 on-label FDA, then Layer 2 off-label FDA, then Layer 3 clinical trials."
+								? "Yes. We prioritize Layer 1 on-label FDA, then Layer 2 off-label FDA, then Layer 3 clinical trials. Layer 4 custom design is manual-only."
 								: "No actionable mutation was detected in the current profile. Repurposed or custom options are unlikely from this dataset."}
 						</p>
 					</div>
@@ -286,6 +358,14 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</ul>
 					)}
 
+					{candidates.length > 0 && resultId && (
+						<div className="mt-4 flex flex-wrap gap-3">
+							<Link className={`text-[13.5px] font-medium text-[#69518C] underline-offset-4 hover:underline ${focus}`} href={`/repurposing/${resultId}`}>
+								View full repurposing list
+							</Link>
+						</div>
+					)}
+
 					{repurposingFailed && (
 						<div className="mt-6 rounded-[10px] border border-[#C3CFE0] bg-[#F2F5FA] p-4">
 							<p className="text-[13.5px] font-medium text-[#2E4A6B]">Layer 3: Clinical trial matching</p>
@@ -310,6 +390,22 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 									))}
 								</ul>
 							)}
+						</div>
+					)}
+
+					{repurposingFailed && data.custom_drug_possible && (
+						<div className="mt-4 rounded-[10px] border border-[#E6D3AE] bg-[#FBF4E6] p-4">
+							<p className="text-[13.5px] font-medium text-[#7A4F14]">Layer 4: Custom drug suggestion (manual only)</p>
+							<p className="mt-1 text-[13px] text-[#7A4F14]">
+								Only run this when your oncologist wants exploratory non-FDA computational options. The workflow uses
+								molecular docking and pathway logic to propose investigational hypotheses, not prescriptions.
+							</p>
+							<div className="mt-3 flex flex-wrap gap-3">
+								<button onClick={generateCustomDrug} disabled={customBusy} className={primaryBtn}>
+									{customBusy ? "Starting..." : "Generate custom drug brief (manual) →"}
+								</button>
+							</div>
+							{customError && <p className="mt-2 text-[13.5px] text-[#9E4A3A]">{customError}</p>}
 						</div>
 					)}
 
@@ -347,7 +443,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 					<CombinationTable combinations={combinationQuery.data.combinations} />
 				)}
 
-			</div></details></div>}
+			</div></details>}</div>}
 		</div>
 	);
 }

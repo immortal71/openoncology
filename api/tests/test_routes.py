@@ -80,6 +80,47 @@ class TestGetResults:
         assert m["gene"] == "EGFR"
         assert m["hgvs"] == "p.L858R"
 
+    async def test_mutation_evidence_fields_are_scoped_and_nullable(
+        self, client: AsyncClient, db_session, seeded_submission
+    ):
+        from models.mutation import Mutation
+
+        db_session.add_all([
+            Mutation(
+                submission_id=seeded_submission.id,
+                gene="TP53",
+                hgvs_notation="p.R175H",
+                mutation_type="missense",
+                vaf=0.31,
+                depth=200,
+                clinvar_id="VCV000012347",
+                cosmic_id="COSM10648",
+            ),
+            Mutation(
+                submission_id=seeded_submission.id,
+                gene="BRAF",
+                hgvs_notation="p.V600E",
+                mutation_type="missense",
+                vaf=0.0,
+                depth=0,
+            ),
+        ])
+        await db_session.commit()
+
+        resp = await client.get(f"/api/results/{seeded_submission.id}")
+
+        assert resp.status_code == 200
+        keys = ("vaf", "depth", "clinvar_id", "cosmic_id")
+        recorded = {
+            row["hgvs"]: tuple(row[field] for field in keys)
+            for row in resp.json()["mutations"]
+        }
+        assert recorded == {
+            "p.L858R": (None, None, None, None),
+            "p.R175H": (0.31, 200, "VCV000012347", "COSM10648"),
+            "p.V600E": (0.0, 0, None, None),
+        }
+
     async def test_unknown_submission_returns_404(self, client: AsyncClient):
         resp = await client.get(
             "/api/results/nonexistent-id-00000",
@@ -115,6 +156,7 @@ class TestGetResults:
         self, client: AsyncClient, db_session
     ):
         """Submission owned by another patient must not be visible."""
+        from models.mutation import Mutation
         from models.patient import Patient
         from models.submission import Submission, SubmissionStatus
 
@@ -134,6 +176,17 @@ class TestGetResults:
             status=SubmissionStatus.complete,
         )
         db_session.add(sub)
+        await db_session.flush()
+        db_session.add(Mutation(
+            submission_id=sub.id,
+            gene="BRAF",
+            hgvs_notation="p.V600E",
+            mutation_type="missense",
+            vaf=0.35,
+            depth=220,
+            clinvar_id="VCV000013961",
+            cosmic_id="COSM476",
+        ))
         await db_session.commit()
 
         resp = await client.get(
@@ -144,6 +197,7 @@ class TestGetResults:
         body = resp.json()
         assert body["error"] == "not_found"
         assert "request_id" in body
+        assert "mutations" not in body
 
     async def test_custom_drug_possible_when_target_gene_set(
         self, client: AsyncClient, seeded_submission

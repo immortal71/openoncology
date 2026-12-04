@@ -1,0 +1,5 @@
+##fileformat=VCFv4.2
+##source=OpenOncologySyntheticSmokeTest
+##reference=SYNTHETIC_NO_GENOME_BUILD
+##contig=<ID=SYNTH,length=100>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO

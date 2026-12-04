@@ -4,8 +4,8 @@ test.describe("home page", () => {
   test("renders the landing page with the product title", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/OpenOncology/);
-    // The brand name appears somewhere in the hero/body copy.
-    await expect(page.getByText(/OpenOncology/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/atlas$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tumor mutations, matched to cancer drug evidence.");
   });
 
   test("does not surface a Next.js error overlay on load", async ({ page }) => {

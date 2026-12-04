@@ -228,6 +228,10 @@ async def get_results(
                 "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
                 "is_targetable": m.is_targetable,
                 "alphamissense_score": m.alphamissense_score,
+                "vaf": m.vaf,
+                "depth": m.depth,
+                "clinvar_id": m.clinvar_id,
+                "cosmic_id": m.cosmic_id,
                 "evidence_lookup_status": (
                     m.evidence_lookup_status.value if m.evidence_lookup_status else None
                 ),

@@ -67,8 +67,14 @@ export default function SampleQCCard({ qc }: { qc: SampleQC | null | undefined }
             <Metric label="Mean depth" value={meanDepth === null ? null : `${meanDepth}x`} />
             <Metric label="Ti/Tv ratio" value={formatNum(qc?.ti_tv_ratio, 2)} />
             <Metric label="C>T fraction" value={formatPct(qc?.ffpe_artefact_rate, 1)} />
-            <Metric label="Coverage" value={qc?.coverage_adequacy ?? null} />
+            <Metric label="Called-variant depth" value={qc?.coverage_adequacy ?? null} />
           </div>
+
+          {qc?.coverage_scope === "called_variant_loci_only" && (
+            <p className={`mb-3 text-[12px] leading-[18px] ${muted}`}>
+              Depth here covers reported variants only. It does not establish coverage of regions with no reported variant.
+            </p>
+          )}
 
           {qc?.pass_variants !== null && qc?.pass_variants !== undefined && (
             <p className={`mb-3 text-[12px] ${muted}`}>

@@ -35,6 +35,10 @@ class MutationOut(BaseModel):
     oncokb_level: Optional[str] = None
     is_targetable: bool = False
     alphamissense_score: Optional[float] = None
+    vaf: Optional[float] = None
+    depth: Optional[int] = None
+    clinvar_id: Optional[str] = None
+    cosmic_id: Optional[str] = None
     # None means the lookup state was never recorded for this variant, which is
     # not the same as a successful lookup that found nothing (F3).
     evidence_lookup_status: Optional[str] = None

@@ -26,8 +26,8 @@ export function RuleTrace({
   return (
     <div className="mt-14">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#C7BBF2]">Illustrative trace · published rules · not any drug&apos;s computation</p>
-        <div role="group" aria-label="Example drug" className="flex rounded-[7px] border border-[#F7F5F0]/15 p-0.5 text-[12.5px]">
+        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">Illustrative calculation · documented rules · not this case&apos;s computation</p>
+        <div role="group" aria-label="Example drug" className="flex rounded-[7px] border border-white/[0.08] p-0.5 text-[12.5px]">
           {(
             [
               ["level1", "Level 1 example"],
@@ -39,7 +39,7 @@ export function RuleTrace({
               type="button"
               aria-pressed={mode === m}
               onClick={() => pick(m)}
-              className={`rounded-[5px] px-2.5 py-1 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#DCD2F7] ${mode === m ? "bg-[#F7F5F0]/12 text-[#F7F5F0]" : "text-[#F7F5F0]/60 hover:text-[#F7F5F0]"}`}
+              className={`rounded-[5px] px-2.5 py-1 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F7F8F8] ${mode === m ? "bg-white/[0.08] text-[#F7F8F8]" : "text-[#8A8F98] hover:text-[#F7F8F8]"}`}
             >
               {label}
             </button>
@@ -49,14 +49,14 @@ export function RuleTrace({
 
       <TraceWmA r1={mode === "r1"} changed={changed} />
 
-      <div className="mt-8 border-t border-[#F7F5F0]/14 pt-6">
-        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#C7BBF2]">This case · KRAS G12C, NSCLC · reported by the engine</p>
+      <div className="mt-8 border-t border-white/[0.08] pt-6">
+        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">This case · KRAS G12C, NSCLC · reported by the engine</p>
         <div className="mt-5 flex flex-wrap items-end gap-x-12 gap-y-6">
           {tie ? (
             <div className="relative pt-9">
               <div data-tie="" aria-hidden="true" className="absolute inset-x-0 top-0">
-                <span className="absolute left-0 top-0 whitespace-nowrap font-mono text-[12px] leading-4 text-[#DCD2F7]">{tie.gap} apart · near-tie, review both</span>
-                <span className="absolute inset-x-0 top-[24px] h-2 border-x border-t border-[#B9A8EC]/70" />
+                <span className="absolute left-0 top-0 whitespace-nowrap font-mono text-[12px] leading-4 text-[#D0D6E0]">{tie.gap} apart · near-tie, review both</span>
+                <span className="absolute inset-x-0 top-[24px] h-2 border-x border-t border-white/25" />
               </div>
               <p className="sr-only">{tie.gap} apart: near-tie, review both.</p>
               <div className="flex gap-16">
@@ -72,8 +72,8 @@ export function RuleTrace({
               <CaseCell key={c.name} c={c} />
             ))}
         </div>
-        <p className="mt-5 max-w-[78ch] text-[13px] leading-[20px] text-[#F7F5F0]/60">
-          These scores also use a docking signal pending review and a clinical-phase signal, which the workspace hides. The demo has no per-rule breakdown, so this case is not traced.
+        <p className="mt-5 max-w-[78ch] text-[13px] leading-[20px] text-[#8A8F98]">
+          These scores also use a docking signal pending review and a clinical-phase signal, which the workspace hides. This result has no per-rule breakdown, so its scores are not traced here.
         </p>
       </div>
     </div>
@@ -83,9 +83,9 @@ export function RuleTrace({
 function CaseCell({ c }: { c: CaseScore }) {
   return (
     <div data-case="">
-      <p className="text-[14px] font-semibold text-[#F7F5F0]">{c.name}</p>
-      <p className="mt-1 font-mono text-[28px] leading-none tabular-nums text-[#DCD2F7]">{c.score}</p>
-      <p className="mt-1.5 text-[12.5px] text-[#F7F5F0]/60">{c.tag}</p>
+      <p className="text-[14px] font-semibold text-[#F7F8F8]">{c.name}</p>
+      <p className="mt-1 font-mono text-[28px] leading-none tabular-nums text-[#F7F8F8]">{c.score}</p>
+      <p className="mt-1.5 text-[12.5px] text-[#8A8F98]">{c.tag}</p>
     </div>
   );
 }

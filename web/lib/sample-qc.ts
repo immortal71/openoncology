@@ -22,6 +22,7 @@ export type SampleQC = {
   ffpe_score?: number | null;
   ffpe_confidence?: string | null;
   coverage_adequacy?: string | null;
+  coverage_scope?: string | null;
 };
 
 export type QCTone = "pass" | "warn" | "fail" | "unassessed";
@@ -39,6 +40,7 @@ const TONE_BY_VERDICT: Record<string, QCTone> = {
   PASS: "pass",
   WARN: "warn",
   FAIL: "fail",
+  INDETERMINATE: "warn",
   NOT_ASSESSED: "unassessed",
   UNKNOWN: "unassessed",
 };
@@ -77,7 +79,11 @@ export function presentSampleQC(qc: SampleQC | null | undefined): QCPresentation
   return {
     verdict,
     tone,
-    label: LABEL_BY_TONE[tone],
+    label: verdict === "INDETERMINATE"
+      ? "Sample QC inconclusive"
+      : tone === "pass" && qc?.coverage_scope === "called_variant_loci_only"
+        ? "Called-variant checks passed"
+        : LABEL_BY_TONE[tone],
     assessed,
     warnings: qc?.warnings ?? [],
   };
