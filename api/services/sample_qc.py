@@ -403,7 +403,7 @@ class SampleQCReport:
     ffpe: FFPEReport
     tumour_purity: TumourPurityEstimate
     coverage: CoverageSummary
-    verdict: str   # "PASS", "WARN", "FAIL"
+    verdict: str   # "PASS", "WARN", "FAIL", or "INDETERMINATE" when there is nothing to assess
     verdict_reasons: list[str]
     actionable_recommendations: list[str]
     # TMB / MSI are computed lazily from mutations; None until integrated
@@ -455,7 +455,15 @@ def run_sample_qc(vcf_path: str | Path) -> SampleQCReport:
     elif coverage.coverage_adequacy == "LOW":
         warn_reasons.append(f"Low median coverage ({coverage.median_depth}x)")
 
-    if fail_reasons:
+    if not records:
+        verdict = "INDETERMINATE"
+        warn_reasons.append(
+            "The VCF contains no variant records, so sample quality cannot be assessed."
+        )
+        recommendations.append(
+            "Confirm the file is the intended call set before treating this as a negative result."
+        )
+    elif fail_reasons:
         verdict = "FAIL"
     elif warn_reasons:
         verdict = "WARN"
