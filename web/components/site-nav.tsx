@@ -8,7 +8,8 @@ import { LogoAnimated } from "@/components/ui/logo-animated";
 import { cn } from "@/lib/utils";
 import { DEMO_ID } from "@/lib/demo-data";
 
-const MARKETING_ROUTES = ["/lab/landing", "/lab/hero-a", "/lab/hero-b", "/lab/hero-c", "/lab/direction-a", "/lab/direction-b", "/lab/site", "/"];
+const REDESIGNED_PREFIXES = ["/lab", "/submit", "/atlas"];
+const MARKETING_ROUTES = ["/lab/landing", "/lab/hero-a", "/lab/hero-b", "/lab/hero-c", "/lab/direction-a", "/lab/direction-b", "/lab/site", "/lab/atlas"];
 const DARK_ROUTES = ["/lab/hero-a"];
 const GITHUB_URL = "https://github.com/immortal71/openoncology";
 const METHODS_URL = "https://github.com/immortal71/openoncology/blob/main/docs/METHODS.md";
@@ -81,9 +82,9 @@ export function SiteNav() {
   const pathname = usePathname() ?? "";
   if (APP_ROUTES.includes(pathname) || pathname.startsWith("/results/")) return null;
   const dark = DARK_ROUTES.includes(pathname);
-  const light = !dark;
-  const marketing = MARKETING_ROUTES.includes(pathname);
-  const atlas = pathname === "/";
+  const light = !dark && REDESIGNED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const atlas = pathname === "/atlas" || pathname === "/lab/atlas";
+  const marketing = atlas || MARKETING_ROUTES.includes(pathname);
   const link = dark
     ? linkClass.replace("text-oo-ink-2", "text-white/65").replace("hover:text-oo-ink", "hover:text-white")
     : atlas
@@ -103,7 +104,7 @@ export function SiteNav() {
             Skip to content
           </a>
         ) : null}
-        <LogoAnimated tone={light ? "light" : "dark"} />
+        <LogoAnimated tone={pathname === "/submit" ? "mono" : light ? "light" : "dark"} />
         {marketing ? (
           <div className="flex items-center gap-3 md:gap-5">
             <div className="hidden items-center gap-4 lg:gap-6 md:flex">
@@ -141,12 +142,12 @@ export function SiteNav() {
                 dark
                   ? "border-white/15 bg-white/[0.04] text-white hover:bg-white/10"
                   : atlas
-                    ? "rounded-[8px] border-transparent bg-[#25202F] text-[#F7F5F0] hover:bg-[#3A3446]"
+                    ? "rounded-[6px] border-transparent bg-[#25202F] px-3.5 text-[13px] text-[#F7F5F0] hover:bg-[#3A3446] sm:h-10"
                     : "border-oo-line bg-oo-surface text-oo-ink shadow-[0_1px_2px_rgb(27_22_38/0.06)] hover:border-oo-ink-3/40 hover:bg-oo-paper"
               )}
             >
-              <span className="sm:hidden">Demo</span>
-              <span className="hidden sm:inline">View the demo case</span>
+              <span className="sm:hidden">{atlas ? "Case" : "Demo"}</span>
+              <span className="hidden sm:inline">{atlas ? "View the case" : "View the demo case"}</span>
             </Link>
             <MobileMenu links={atlas ? ATLAS_LINKS : NAV_LINKS} />
           </div>

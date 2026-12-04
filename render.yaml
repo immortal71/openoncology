@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: openoncology-vcf-pilot
+    runtime: docker
+    branch: redesign/phase-0
+    plan: free
+    dockerfilePath: ./pilot/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: ENVIRONMENT
+        value: pilot
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MINIO_SECRET_KEY
+        generateValue: true
+      - key: KEYCLOAK_AUDIENCE
+        value: openoncology-pilot-only
+      - key: CORS_ALLOW_ORIGINS
+        value: '[]'

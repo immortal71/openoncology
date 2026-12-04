@@ -1,0 +1,4 @@
+fastapi==0.143.2
+uvicorn==0.54.0
+pydantic-settings==2.16.0
+celery[redis]==5.6.3

@@ -172,8 +172,10 @@ export function EvidenceRibbon({
       }
       ctx.closePath();
       ctx.fillStyle = grad;
-      ctx.globalAlpha = tone === "dark" ? 0.1 : 0.06;
-      ctx.fill();
+       if (layout !== "hero") {
+         ctx.globalAlpha = tone === "dark" ? 0.1 : 0.06;
+         ctx.fill();
+       }
       ctx.strokeStyle = grad;
       const soften = 1 - 0.25 * clamp(prog / 0.3);
       for (let k = 0; k < threads; k++) {
@@ -276,7 +278,7 @@ const LEADER: Record<Place, { line: string; box: string }> = {
   right: { line: "left-[6px] top-0 h-px w-8", box: "left-[42px] top-1/2 -translate-y-1/2 items-start text-left" },
   top: { line: "bottom-[6px] left-0 h-4 w-px", box: "bottom-[26px] left-1/2 -translate-x-1/2 items-center text-center" },
   below: { line: "left-0 top-[6px] h-4 w-px", box: "left-1/2 top-[26px] -translate-x-1/2 items-center text-center" },
-  aboveLeft: { line: "right-[6px] -top-[6px] h-px w-3 origin-right rotate-45", box: "right-[16px] bottom-[10px] items-end text-right" },
+  aboveLeft: { line: "right-[8px] -top-[6px] h-px w-7 origin-right rotate-45", box: "right-[46px] bottom-[18px] items-end text-right" },
 };
 
 export type Place = "left" | "right" | "top" | "below" | "aboveLeft";

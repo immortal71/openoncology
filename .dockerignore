@@ -9,4 +9,5 @@ artifacts
 samples
 test-fixtures
 *.vcf
+!pilot/fixtures/*.vcf
 *.log

@@ -10,6 +10,14 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 
 ## Ready
 
+### Atlas and Results review plan
+
+1. **Reviewer walkthrough.** Product owner and frontend engineer check the production Atlas entry, bookmarked walkthrough, candidate selection and candidate PDF on desktop and mobile. Recruit three people unfamiliar with the product. From the homepage, ask them to open the example, identify the matched variant and candidate, explain what the near-tie establishes, find the source limitation and export the selected drug. Record raw answers, elapsed time and PDF identity. Proposed target is three independent completions within 90 seconds with no score misinterpretation. Browser automation covers navigation and styling. Human comprehension remains to be tested.
+2. **One archived file through the real stack, then adverse cases.** Backend and frontend engineers trace the actual upload through the workers, API, report and downloaded PDF. Carry the case reference, sample-quality verdict, evidence freshness, algorithm version and review state into the candidate handoff. Use OO-37 for nullable per-variant VAF, depth and database identifiers. Test zero, missing and legacy values separately. Pair two cases with the same mutation to catch a wrong-case export. Cover failed QC, withheld recommendations, an off-indication candidate and an unauthorized request. Verify exact agreement across API, screen and PDF. Route changes to scientific attribution through the human decision below.
+3. **Supervised retrospective research pilot.** A clinical lead and lab partner agree on intended use and case handling before enrolling archived cases. Proposed scope is 20–30 consecutive de-identified cases, two independent oncology reviewers and a molecular reviewer to adjudicate disagreements. Compare with the current review workflow using a frozen build and dated evidence. Record all attempted cases, including failures and withheld results, with task accuracy, review times and disagreements. Proposed thresholds are 100% correct case and drug on export, at least 90% correct interpretation of sources and limits, and zero unresolved critical errors. Evaluate a 20% median review-time reduction as an investor hypothesis. Pause and retest after a wrong case, missed withholding or failed QC, or incorrect clinical attribution. The clinical site decides whether to progress beyond research use.
+
+The four review perspectives inform different decisions. The YC reviewer asks whether a newcomer can explain the workflow. The investor asks whether a lab will participate and whether the measured time saving survives comparison. The bioinformatics reviewer requires field-level provenance. The oncology reviewer requires case identity and QC to survive handoff. These are proposed gates. No external participant results or clinical validation are claimed.
+
 ### Frontend documentation note, November 5
 - Placement follow-up: moved the interface-update note to the closing Build with us section, below the contribution links. Wording unchanged.
 - Added a README note explaining temporary differences between frontend experiments, website visuals and documentation. Feature documentation should track implementation, with planned features labelled. Invites mismatch reports and design feedback through the existing maintainer email. Documentation only; no feature, ranking or benchmark changes.
@@ -103,6 +111,10 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 ---
 
 ## Needs human decision
+
+### Candidate-specific evidence snapshot for a clinical pilot
+
+The scientific owner should decide what the ranking run can persist for each candidate, including the exact matched variant, disease context, authority and evidence record, source version, indication and score provenance. Provider names and matched text alone cannot justify a retrospective explanation for the near-tie. Preserve missing attribution on historical results. Review any proposed ranking-path changes and validate resistance exclusions and rank stability separately.
 
 <!-- Anything an agent declined to do unattended: guard-hook blocks, validator
      BLOCKs, mis-scoped entries, and anything the planner marked
@@ -397,6 +409,17 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 ---
 
 ## Done
+
+- Extended the Results serializer and API schema with per-variant VAF, depth, ClinVar ID and COSMIC ID. The workspace shows available measurements and the selected-candidate PDF carries matched-variant values. Verified 85 frontend unit tests, 16 production-browser tests and extracted three PDFs. The multipart upload and polling rehearsal used simulated API responses. The authenticated Python route tests were added but could not start here because Windows Application Control blocked SQLAlchemy's native extension. The real archived-file worker run remains outstanding.
+- The [phase 3 protocol](reports/design-discovery/workspace/phase-3-retrospective-pilot.md) and [scoring sheet](reports/design-discovery/workspace/phase-3-pilot-scoring.md) are ready for site review. Phase 1 still has zero of three observed first-time reader sessions; phase 3 has no enrolled cases or clinician observations.
+
+- Selected Evidence Atlas as the homepage and the candidate report as its demo destination. The root and old landing prototypes redirect to Atlas. Old Results wireframe bookmarks redirect to the example case and preserve the selected drug. Removed the legacy 3D cluster homepage. Verified the consolidated route, painted ribbon, candidate PDF and return link on desktop and mobile in the port 3011 production preview.
+
+- Phase 1 engineering rehearsal used the current production preview on port 3011. Desktop and mobile exercised comparison, source inspection and selected-candidate download. Both PDFs were checked for case, candidate and study. A read-only browser check reproduced missing JavaScript chunks and an empty desktop hero canvas on the separate port 3000 instance. Use the isolated production homepage for participant sessions. The [facilitator script and session sheet](reports/design-discovery/workspace/phase-1-reviewer-walkthrough.md) are ready. Three first-time reader sessions are outstanding.
+
+- Started the Results handoff milestone. Uploaded cases now show their submission reference, sample QC and recorded evidence freshness beside candidate export. The PDF includes the reference and selected drug on every page, QC warnings, oncologist review and recorded provenance. Exercised three same-mutation case downloads with mocked API responses and extracted the PDFs to check identity, verdict and version. Withholding on either endpoint suppresses the candidate handoff. The live worker-backed upload and independent human review remain open.
+
+- Checkpointed the reviewed Results workspace and restored Atlas navigation in the isolated review worktree. Verified the production build, 84 frontend unit tests and eight browser tests, including desktop and mobile reloads, the bookmarked walkthrough and submit-to-demo navigation. Clean-browser checks confirmed stylesheet responses and computed grid layout. The next engineering milestone is the real upload-to-PDF handoff in the review plan.
 
 
 <!-- Merged entries, newest first. Trim periodically. -->

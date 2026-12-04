@@ -51,29 +51,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     initAuth()
       .then(applyAuthState)
+      .catch(() => applyAuthState(defaultState))
       .finally(() => setIsLoading(false));
   }, [applyAuthState]);
 
   const handleLogin = useCallback(async () => {
-    try {
-      await login();
-    } catch {
-      const fallback: AuthState = {
-        authenticated: true,
-        token: "demo-local-token",
-        user: {
-          sub: "demo-user",
-          email: "demo@openoncology.local",
-          name: "Local Demo User",
-          roles: ["patient"],
-        },
-      };
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("kc_token", fallback.token ?? "demo-local-token");
-      }
-      applyAuthState(fallback);
-    }
-  }, [applyAuthState]);
+    await login();
+  }, []);
 
   const handleLogout = useCallback(async () => {
     applyAuthState(defaultState);
