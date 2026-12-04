@@ -15,7 +15,7 @@ test.describe("submit form and demo results", () => {
 
   test("Atlas links to the rendered KRAS G12C case", async ({ page }) => {
     await page.goto("/atlas");
-    await page.getByRole("link", { name: /Explore the demo case/i }).click();
+    await page.getByRole("link", { name: /Explore the case/i }).click();
 
     await expect(page).toHaveURL(new RegExp(`/results/${DEMO_ID}`));
 
