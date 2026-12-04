@@ -167,6 +167,13 @@ export default function SubmitPage() {
               </details>
             </fieldset>
 
+            <p className={`text-[12.5px] leading-[19px] ${muted}`}>
+              By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. We never share
+              identifiable data without your explicit consent.
+            </p>
+
+
+
             {status === "error" ? (
               <div className="flex items-center gap-2 rounded-[8px] border border-[#D9B8AE] bg-[#FBF1EE] p-4">
                 <AlertCircle size={18} aria-hidden="true" className="shrink-0 text-[#9E4A3A]" />
