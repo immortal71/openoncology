@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     invite_codes: str = ""
     invite_token_ttl_minutes: int = 480
 
+    # Single-instance deployments (a free web service with no worker processes).
+    # celery_inline runs every task inside the API process instead of queueing it,
+    # and storage_backend="local" keeps uploads on the instance's own disk, which
+    # is ephemeral on most free hosts. Both trade durability and throughput for
+    # needing no extra services, so neither is the default.
+    celery_inline: bool = False
+    storage_backend: str = "s3"
+
+    # Accept a VCF that was already annotated upstream (GENE and HGVS in INFO)
+    # without running the annotation pipeline here. Off by default: the result
+    # then rests on the submitter's annotation, so every such result is stamped.
+    allow_preannotated_vcf: bool = False
+
     # Database
     database_url: str = "sqlite+aiosqlite:///./openoncology_dev.db"
     bootstrap_schema_in_dev: bool = True
@@ -204,6 +217,8 @@ class Settings(BaseSettings):
     def _validate_auth_mode(self) -> "Settings":
         if self.auth_mode not in {"keycloak", "invite"}:
             raise ValueError("AUTH_MODE must be 'keycloak' or 'invite'")
+        if self.storage_backend not in {"s3", "local"}:
+            raise ValueError("STORAGE_BACKEND must be 's3' or 'local'")
         if self.auth_mode == "invite":
             codes = self.invite_code_list
             if not codes:
@@ -226,7 +241,7 @@ class Settings(BaseSettings):
                 logging.getLogger("openoncology.config").warning(
                     "SENTRY_DSN is not set — errors in production will not be tracked"
                 )
-            if self.minio_secret_key == "password":
+            if self.storage_backend == "s3" and self.minio_secret_key == "password":
                 raise ValueError("MINIO_SECRET_KEY must be changed from the default in production")
             if self.auth_mode == "keycloak" and not self.keycloak_audience.strip():
                 raise ValueError(

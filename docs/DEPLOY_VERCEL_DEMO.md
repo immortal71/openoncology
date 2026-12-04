@@ -65,7 +65,7 @@ description.
 
 ## Phase 2: a real backend
 
-`render.yaml` and `docs/RUNBOOK_RENDER_DEPLOY.md` now cover the Render path with
+`deploy/render/` and `docs/RUNBOOK_RENDER_DEPLOY.md` now cover the Render path with
 invite-code access. The notes below predate them.
 
 `web/submit` and `web/workspace` need the FastAPI backend, Postgres, Redis,
@@ -80,7 +80,7 @@ ready for that:
   tasks, Render's managed Postgres and Redis, and an S3-compatible bucket
   (Render has no native MinIO equivalent — Cloudflare R2 or Backblaze B2
   work as drop-in S3 alternatives) in place of self-hosted MinIO. This isn't
-  built yet; ask and it can be scaffolded (`render.yaml` blueprint) the same
+  built yet; ask and it can be scaffolded (Render blueprint) the same
   way this doc scaffolded the Vercel path.
 
 Either path should keep `docs/ROADMAP_TO_CLINICAL_USE.md`'s rule: no real

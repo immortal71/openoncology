@@ -1,10 +1,14 @@
 """
 Submit route — receives patient biopsy PDF + DNA file, queues genomic pipeline.
 """
+import asyncio
+import functools
+
 from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from config import settings
 from database import get_db
 from models.patient import Patient
 from models.submission import Submission, SubmissionStatus
@@ -140,10 +144,18 @@ async def submit_sample(
     await db.commit()
 
     # Queue genomic pipeline background job
-    job = run_genomic_pipeline.apply_async(
+    enqueue = functools.partial(
+        run_genomic_pipeline.apply_async,
         args=[submission_id, patient.id, biopsy_key, dna_key, cancer_type, dna_r2_key],
         queue="genomic",
     )
+    if settings.celery_inline:
+        # Inline mode executes the whole task chain inside this call. The AI step
+        # starts its own event loop, which fails inside the request's running one,
+        # so it runs on a worker thread, which has none.
+        job = await asyncio.to_thread(enqueue)
+    else:
+        job = enqueue()
     submission.pipeline_job_id = job.id
     await db.commit()
 

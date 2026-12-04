@@ -118,11 +118,11 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 - **Interim**: docs/METHODS.md states that the files are constructed examples.
 - **Risk**: scientific
 
-### OO-41: Hosted VCF submissions fail at the genomic worker in production
-- **Why**: `_run_nextflow_pipeline` skips Nextflow for a VCF only when `ENVIRONMENT=development`, and the API image has no Nextflow. On the Render deployment every submission fails at the genomic step. Options: (1) a worker image with Nextflow, Conda and the OpenCRAVAT databases on a larger instance; (2) accept pre-annotated VCFs behind an explicit setting, stamped on the report. Option 2 changes what the evidence step receives.
-- **Files**: api/workers/genomic_worker.py, api/Dockerfile, render.yaml, docs/RUNBOOK_RENDER_DEPLOY.md
+### OO-41: Hosted VCF submissions need an annotation path in production
+- **Why**: `_run_nextflow_pipeline` skips Nextflow for a VCF only when `ENVIRONMENT=development`, and the API image has no Nextflow. The free Render deployment sets `ALLOW_PREANNOTATED_VCF=true`: a VCF whose INFO already carries GENE and HGVS is used as submitted, anything else fails visibly, and every result carries a notice that annotation was not performed here. That is an interim, not a resolution. Still open: a worker image with Nextflow, Conda and the OpenCRAVAT databases for FASTQ, BAM and unannotated VCFs, and review of whether results on submitter annotation are acceptable for the validation cases.
+- **Files**: api/workers/genomic_worker.py, api/Dockerfile, deploy/render/full.yaml, docs/RUNBOOK_RENDER_DEPLOY.md
 - **Acceptance**:
-  - A synthetic VCF submitted through the hosted site reaches a complete result
+  - A FASTQ or unannotated VCF submitted through the hosted site reaches a complete result
   - A failed worker job ends in a visible failure state on screen, API and PDF
 - **Risk**: scientific
 

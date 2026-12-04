@@ -1,5 +1,5 @@
-# Render Blueprint for the hosted OpenOncology backend (invite-only evaluation).
-# Runbook: docs/RUNBOOK_RENDER_DEPLOY.md
+# Full-stack Render Blueprint (paid plans). Runbook: docs/RUNBOOK_RENDER_DEPLOY.md
+# Deploy with Blueprint file path deploy/render/full.yaml. The free-tier variant is free.yaml.
 #
 # Resource names (keep wiring references in sync):
 #   db:    openoncology-db

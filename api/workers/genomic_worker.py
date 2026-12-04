@@ -8,6 +8,7 @@ Pipeline steps:
   4. Store mutations in DB, update submission status
   5. Queue AI worker for classification + repurposing
 """
+import gzip
 import shutil
 import subprocess
 import tempfile
@@ -125,7 +126,18 @@ def run_genomic_pipeline(
                 submission.status = SubmissionStatus.awaiting_ai
                 submission.vcf_s3_key = vcf_s3_key
                 if qc_report is not None:
-                    submission.sample_qc = sample_qc_to_report_dict(qc_report)
+                    qc_dict = sample_qc_to_report_dict(qc_report)
+                    if _use_preannotated_passthrough(dna_local):
+                        qc_dict["warnings"] = [PREANNOTATED_NOTICE, *qc_dict.get("warnings", [])]
+                        qc_dict["annotation_source"] = "submitted_vcf_not_reannotated"
+                    submission.sample_qc = qc_dict
+                elif _use_preannotated_passthrough(dna_local):
+                    submission.sample_qc = {
+                        "qc_verdict": "NOT_ASSESSED",
+                        "assessed": False,
+                        "warnings": [PREANNOTATED_NOTICE],
+                        "annotation_source": "submitted_vcf_not_reannotated",
+                    }
                 db.commit()
 
         # 6. Queue AI worker
@@ -203,6 +215,9 @@ def _run_nextflow_pipeline(
     main.nf takes the same shortcut for .vcf input — skip straight to OpenCRAVAT
     — so locally we skip straight to treating the input as already-annotated.
     """
+    if _use_preannotated_passthrough(dna_file):
+        return _passthrough_preannotated_vcf(dna_file, workdir)
+
     if (
         settings.environment == "development"
         and shutil.which("nextflow") is None
@@ -253,6 +268,55 @@ def _run_nextflow_pipeline(
             return os.path.join(output_dir, fname)
 
     raise FileNotFoundError("Annotated VCF not found after pipeline run")
+
+
+PREANNOTATED_NOTICE = (
+    "Annotation was not performed by OpenOncology. Gene and protein-change "
+    "fields come from the submitted VCF as supplied, so every match below is "
+    "only as reliable as the submitter's annotation."
+)
+
+
+def _use_preannotated_passthrough(dna_file: str) -> bool:
+    return settings.allow_preannotated_vcf and dna_file.lower().endswith((".vcf", ".vcf.gz"))
+
+
+def _passthrough_preannotated_vcf(dna_file: str, workdir: str) -> str:
+    """Use an already-annotated VCF as the pipeline output.
+
+    Refuses a file with variant records but no GENE annotation. Treating one as
+    annotated would produce an empty, apparently clean result, so it fails the
+    submission visibly instead.
+    """
+    output_dir = os.path.join(workdir, "results")
+    os.makedirs(output_dir, exist_ok=True)
+    stem = os.path.basename(dna_file)
+    for suffix in (".gz", ".vcf"):
+        if stem.lower().endswith(suffix):
+            stem = stem[: -len(suffix)]
+    annotated_path = os.path.join(output_dir, stem + ".annotated.vcf")
+
+    opener = gzip.open if dna_file.lower().endswith(".gz") else open
+    records = annotated = 0
+    with opener(dna_file, "rt", encoding="utf-8", errors="replace") as src, open(
+        annotated_path, "w", encoding="utf-8"
+    ) as dst:
+        for line in src:
+            dst.write(line)
+            if line.startswith("#") or not line.strip():
+                continue
+            records += 1
+            cols = line.rstrip("\n").split("\t")
+            if len(cols) > 7 and "GENE=" in cols[7]:
+                annotated += 1
+
+    if records and not annotated:
+        raise ValueError(
+            "The VCF has variant records but no GENE annotation. This deployment "
+            "accepts pre-annotated VCFs only (INFO must carry GENE and HGVS)."
+        )
+    logger.warning("[genomic] Using pre-annotated VCF as submitted; annotation not performed here.")
+    return annotated_path
 
 
 def _run_sample_qc_checkpoint(vcf_path: str, submission_id: str) -> "object | None":
