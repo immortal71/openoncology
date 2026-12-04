@@ -7,6 +7,16 @@ import type { CaseMutation } from "@/lib/workspace";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const REQUEST_TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+function ensureApiConfigured() {
+  if (typeof window === "undefined") return;
+  const publicHost = !["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const localApi = ["localhost", "127.0.0.1"].includes(new URL(API_URL).hostname);
+  if (publicHost && localApi) {
+    throw new Error("Case submission is not available on this site yet.");
+  }
+}
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -26,8 +36,10 @@ function getToken(): string | null {
 
 async function request<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<T> {
+  ensureApiConfigured();
   const token = getToken();
   const headers: HeadersInit = {
     ...(options.headers as Record<string, string>),
@@ -35,7 +47,7 @@ async function request<T>(
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   let res: Response;
   try {
@@ -46,7 +58,7 @@ async function request<T>(
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
-      throw new Error(`Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`);
+      throw new Error(`Request timed out after ${timeoutMs / 1000}s`);
     }
     throw new Error("Network error: unable to reach API");
   } finally {
@@ -67,6 +79,7 @@ async function request<T>(
  * routes are behind get_current_patient the same as every other endpoint.
  */
 async function requestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
+  ensureApiConfigured();
   const token = getToken();
   const headers: HeadersInit = {
     ...(options.headers as Record<string, string>),
@@ -111,7 +124,7 @@ export const api = {
     request<{ submission_id: string; status: string; job_id: string }>("/api/submit/", {
       method: "POST",
       body: form,
-    }),
+    }, UPLOAD_TIMEOUT_MS),
 
   /** Get submission status + mutation results */
   getResults: (submissionId: string) =>
