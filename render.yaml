@@ -1,0 +1,193 @@
+# Render Blueprint for the hosted OpenOncology backend (invite-only evaluation).
+# Runbook: docs/RUNBOOK_RENDER_DEPLOY.md
+#
+# Resource names (keep wiring references in sync):
+#   db:    openoncology-db
+#   redis: openoncology-redis
+#   api:   openoncology-api
+#
+# Every service shares one environment group so the settings cannot drift
+# between the API and the four Celery consumers. Values marked sync: false are
+# entered once in the Render dashboard and never committed.
+
+databases:
+  - name: openoncology-db
+    databaseName: openoncology
+    user: openoncology
+    plan: basic-256mb
+    region: singapore
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+envVarGroups:
+  - name: openoncology-shared
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTH_MODE
+        value: invite
+      - key: INVITE_TOKEN_TTL_MINUTES
+        value: "480"
+      - key: INVITE_CODES
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SENTRY_DSN
+        sync: false
+      - key: CORS_ALLOW_ORIGINS
+        value: '["https://www.oncopurpose.com","https://oncopurpose.com"]'
+      - key: MINIO_ENDPOINT
+        sync: false
+      - key: MINIO_ACCESS_KEY
+        sync: false
+      - key: MINIO_SECRET_KEY
+        sync: false
+      - key: MINIO_SECURE
+        value: "true"
+      - key: BUCKET_RAW
+        value: openoncology-raw
+      - key: BUCKET_VCF
+        value: openoncology-vcf
+      - key: BUCKET_REPORTS
+        value: openoncology-reports
+      - key: ONCOKB_API_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+services:
+  - type: keyvalue
+    name: openoncology-redis
+    plan: starter
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: openoncology-api
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    plan: starter
+    region: singapore
+    healthCheckPath: /ready
+    preDeployCommand: alembic upgrade head
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString
+
+  - type: worker
+    name: openoncology-worker-genomic
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A workers.genomic_worker worker --loglevel=info -Q genomic
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString
+
+  - type: worker
+    name: openoncology-worker-ai
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A workers.ai_worker worker --loglevel=info -Q ai
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString
+
+  - type: worker
+    name: openoncology-worker-notify
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A workers.notify_worker worker --loglevel=info -Q notify
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString
+
+  - type: worker
+    name: openoncology-worker-gdpr
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A workers.gdpr_worker worker --loglevel=info -Q gdpr
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString
+
+  - type: worker
+    name: openoncology-beat
+    runtime: docker
+    dockerfilePath: ./api/Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A workers beat --loglevel=info
+    plan: starter
+    region: singapore
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: openoncology-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: openoncology-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: openoncology-redis
+          property: connectionString

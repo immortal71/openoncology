@@ -118,6 +118,14 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 - **Interim**: docs/METHODS.md states that the files are constructed examples.
 - **Risk**: scientific
 
+### OO-41: Hosted VCF submissions fail at the genomic worker in production
+- **Why**: `_run_nextflow_pipeline` skips Nextflow for a VCF only when `ENVIRONMENT=development`, and the API image has no Nextflow. On the Render deployment every submission fails at the genomic step. Options: (1) a worker image with Nextflow, Conda and the OpenCRAVAT databases on a larger instance; (2) accept pre-annotated VCFs behind an explicit setting, stamped on the report. Option 2 changes what the evidence step receives.
+- **Files**: api/workers/genomic_worker.py, api/Dockerfile, render.yaml, docs/RUNBOOK_RENDER_DEPLOY.md
+- **Acceptance**:
+  - A synthetic VCF submitted through the hosted site reaches a complete result
+  - A failed worker job ends in a visible failure state on screen, API and PDF
+- **Risk**: scientific
+
 ### OO-37: Expose sequencing evidence and the justifying variant in the results API
 - **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
 - **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx

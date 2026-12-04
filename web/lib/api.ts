@@ -103,7 +103,28 @@ function normalizeDrugRequests<T extends { requests?: unknown }>(payload: T | un
   return [];
 }
 
+export const INVITE_MODE = process.env.NEXT_PUBLIC_AUTH_MODE === "invite";
+
 export const api = {
+  /** Exchange an invite code for a session token (invite-only deployments) */
+  inviteLogin: async (code: string) => {
+    let res: Response;
+    try {
+      res = await fetch(`${API_URL}/api/auth/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+    } catch {
+      throw new Error("Network error: unable to reach API");
+    }
+    if (res.status === 401) throw new Error("That invite code was not accepted.");
+    if (res.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
+    if (!res.ok) throw new Error(`Sign-in failed: ${res.status}`);
+    const body = (await res.json()) as { access_token: string };
+    sessionStorage.setItem("kc_token", body.access_token);
+  },
+
   /** Submit a patient sample for genomic analysis */
   submitSample: (form: FormData) =>
     request<{ submission_id: string; status: string; job_id: string }>("/api/submit/", {

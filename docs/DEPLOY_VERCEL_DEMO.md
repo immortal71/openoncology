@@ -63,7 +63,10 @@ Once the domain resolves, update the repo's **About → Website** field to
 to About on the repo's main page), so the link shows up next to the repo
 description.
 
-## Phase 2 (not done, future work): a real backend
+## Phase 2: a real backend
+
+`render.yaml` and `docs/RUNBOOK_RENDER_DEPLOY.md` now cover the Render path with
+invite-code access. The notes below predate them.
 
 `web/submit` and `web/workspace` need the FastAPI backend, Postgres, Redis,
 and (for custom-drug jobs) Celery + MinIO. Two realistic paths once you're
