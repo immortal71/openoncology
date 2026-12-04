@@ -105,7 +105,7 @@ function useWidth<T extends HTMLElement>() {
 
 function Was({ show, children }: { show: boolean; children: React.ReactNode }) {
   return (
-    <span aria-hidden={!show} className={`ml-2 whitespace-nowrap text-[13px] font-normal leading-5 ${show ? "" : "invisible"}`} style={{ color: MUTED }}>
+    <span aria-hidden={!show} className={`ml-2 whitespace-nowrap text-[13px] font-normal leading-5 ${show ? "" : "hidden sm:invisible"}`} style={{ color: MUTED }}>
       was {children}
     </span>
   );
@@ -121,36 +121,44 @@ function EffectMark({ e }: { e: Effect }) {
 }
 
 function RuleStrip({ r1, changed, still }: { r1: boolean; changed: boolean; still: boolean }) {
-  const last = RULES.length - 1;
+
   return (
-    <ol className="grid grid-cols-6 items-stretch">
+    <ol className="grid grid-cols-2 items-stretch gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {RULES.map((rule, i) => {
         const e = r1 ? rule.r1 : rule.l1;
         const prev = r1 ? rule.l1 : rule.r1;
         const hit = e.kind === "num";
         const flipped = changed && effectLabel(e) !== effectLabel(prev);
-        const radius = `${i === 0 ? 12 : 0}px ${i === last ? 12 : 0}px ${i === last ? 12 : 0}px ${i === 0 ? 12 : 0}px`;
+        const radius = "12px";
         return (
-          <li key={rule.verb} className={`relative flex ${i > 0 ? "-ml-px" : ""} ${hit ? "z-10" : "z-0"}`}>
+          <motion.li
+            key={rule.verb}
+            className={`group/rule relative flex min-w-0 ${hit ? "z-10" : "z-0"}`}
+            initial={still ? false : { opacity: 0.78, y: 8 }}
+            animate={still ? { opacity: 1, y: 0 } : undefined}
+            whileInView={still ? undefined : { opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={still ? { duration: 0 } : { duration: 0.45, delay: i * 0.07, ease: [0.2, 0, 0, 1] }}
+          >
             <div
-              className="flex flex-1 p-px"
+              className="flex min-w-0 flex-1 p-px"
               style={{
                 borderRadius: radius,
-                backgroundColor: hit ? "rgba(235,87,87,0.45)" : "rgba(255,255,255,0.08)",
+                backgroundColor: hit ? "rgba(235,87,87,0.45)" : "rgba(255,255,255,0.14)",
                 transition: still ? "none" : "background-color 300ms cubic-bezier(0.4,0,0.2,1)",
               }}
             >
               <div
-                className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-4"
+                className="flex min-w-0 flex-1 flex-col gap-3 px-4 pb-5 pt-4"
                 style={{
-                  borderRadius: `calc(${radius.split(" ")[0]} - 1px) calc(${radius.split(" ")[1]} - 1px) calc(${radius.split(" ")[2]} - 1px) calc(${radius.split(" ")[3]} - 1px)`,
+                  borderRadius: "11px",
                   backgroundColor: hit ? "#161718" : "#0F1011",
-                  boxShadow: hit ? "inset 0 1px 0 rgba(255,255,255,0.06)" : "none",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
                   transition: still ? "none" : "background-color 300ms cubic-bezier(0.4,0,0.2,1)",
                 }}
               >
                 <p className="flex items-baseline gap-2">
-                  <span className="font-mono text-[12px] leading-4 tabular-nums text-[#62666D]">{i + 1}</span>
+                  <span className="font-mono text-[12px] leading-4 tabular-nums text-[#9AA0AA]">{i + 1}</span>
                   <span className="text-[15px] font-[590] leading-5 tracking-[-0.011em] text-[#F7F8F8]">{rule.verb}</span>
                 </p>
                 <p className="flex-1 text-[13px] leading-5 text-[#8A8F98]">{rule.rule.replace(/-/g, "‑")}</p>
@@ -163,7 +171,11 @@ function RuleStrip({ r1, changed, still }: { r1: boolean; changed: boolean; stil
                 </div>
               </div>
             </div>
-          </li>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-[12px] border border-white/20 opacity-0 motion-safe:transition-opacity motion-safe:duration-150 [@media(hover:hover)]:group-hover/rule:opacity-100"
+            />
+          </motion.li>
         );
       })}
     </ol>
@@ -200,17 +212,17 @@ export function TraceWmA({ r1, changed }: { r1: boolean; changed: boolean }) {
   return (
     <div className="flex flex-col gap-8 motion-reduce:[&_*]:!transition-none">
       <figure
-        className="rounded-[12px] border px-8 pb-8 pt-8"
+        className="min-w-0 overflow-x-auto rounded-[12px] border px-5 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-8"
         style={{ backgroundColor: CARD, color: TEXT, borderColor: "rgba(255,255,255,0.08)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)", fontFeatureSettings: '"cv01", "ss03"' }}
       >
-        <header className="flex items-start justify-between gap-10">
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between sm:gap-10">
           <div className="max-w-[460px]">
-            <h3 className="text-[20px] font-[590] leading-[28px] tracking-[-0.012em]">Weighted mean of the sources present</h3>
+            <h3 className="text-[20px] font-[590] leading-[28px] tracking-[-0.012em]">How available sources combine</h3>
             <p className="mt-2 text-[15px] leading-[21px] tracking-[-0.011em]" style={{ color: MUTED }}>
-              {st.level} example. A missing source is left out, not scored 0, and the remaining weights are rescaled.
+              {st.level} illustration. OncoKB and OpenTargets are present; their weights are rescaled. Missing sources are left out, not scored zero.
             </p>
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 text-left sm:text-right">
             <p className="text-[14px] leading-5" style={{ color: "#8A8F98" }}>
               Base score
             </p>
@@ -222,7 +234,7 @@ export function TraceWmA({ r1, changed }: { r1: boolean; changed: boolean }) {
           </div>
         </header>
 
-        <div className="mt-14 grid grid-cols-[192px_minmax(0,1fr)] gap-x-5" onPointerLeave={() => setFocus(null)}>
+        <div className="mt-14 hidden grid-cols-[192px_minmax(0,1fr)] gap-x-5 sm:grid" onPointerLeave={() => setFocus(null)}>
           <div className="relative" style={{ height: CHART_H }}>
             {data.map((row, i) => (
               <div key={row.id} className="absolute inset-x-0 flex flex-col justify-center" style={{ top: i * (ROW_H + GAP), height: ROW_H }}>
@@ -350,7 +362,7 @@ export function TraceWmA({ r1, changed }: { r1: boolean; changed: boolean }) {
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-[192px_minmax(0,1fr)] items-baseline gap-x-5 border-t pt-6" style={{ borderColor: RULE }}>
+        <div className="mt-8 grid grid-cols-1 items-baseline gap-y-3 border-t pt-6 sm:grid-cols-[192px_minmax(0,1fr)] sm:gap-x-5" style={{ borderColor: RULE }}>
           <p className="text-[14px] leading-6" style={{ color: MUTED }}>
             Calculation
           </p>

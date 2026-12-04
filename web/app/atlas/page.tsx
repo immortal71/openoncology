@@ -56,7 +56,7 @@ export default function AtlasPage() {
             { step: 2, label: "Evidence", value: levelLabel, sub: top?.sources.length ? `Sources: ${top.sources.map((x) => x.split(" ")[0]).join(", ")}` : undefined, href: "#product", view: "sources" },
             { step: 3, label: "Ranked drug", value: `${top?.name ?? "No candidate"} · rank 1`, sub: top?.matched.find((m) => /^[A-Z]+-\d+$/.test(m)), accent: true, href: top ? `#shot-row-${top.id}` : "#product", view: "candidates", pick: top?.id },
           ],
-          usedSources: [...new Set(ws.candidates.flatMap((c) => c.sources))],
+          usedSources: [...new Set(list.flatMap((c) => c.sources.map((source) => source.split(" ")[0])))],
           ladder: lead?.level ? { code: lead.level.code, names: list.map((c) => c.name).join(", ") } : null,
           compactNodes: [
             { step: 1, label: "Variant", value: ws.title },

@@ -26,7 +26,7 @@ export function RuleTrace({
   return (
     <div className="mt-14">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">Illustrative trace · published rules · not any drug&apos;s computation</p>
+        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">Illustrative calculation · documented rules · not this case&apos;s computation</p>
         <div role="group" aria-label="Example drug" className="flex rounded-[7px] border border-white/[0.08] p-0.5 text-[12.5px]">
           {(
             [
@@ -73,7 +73,7 @@ export function RuleTrace({
             ))}
         </div>
         <p className="mt-5 max-w-[78ch] text-[13px] leading-[20px] text-[#8A8F98]">
-          These scores also use a docking signal pending review and a clinical-phase signal, which the workspace hides. The demo has no per-rule breakdown, so this case is not traced.
+          These scores also use a docking signal pending review and a clinical-phase signal, which the workspace hides. This result has no per-rule breakdown, so its scores are not traced here.
         </p>
       </div>
     </div>

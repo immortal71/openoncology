@@ -182,7 +182,7 @@ export function ProofStructure({ data, look = "ink", onSelect }: { data: ShotDat
       <div className="mt-3 flex items-baseline justify-between gap-6 text-[13px] leading-5 text-[#625E68]">
         <p>The structures show where each drug binds. They do not explain the scores, which rank candidates within this case and are not response probabilities.</p>
         <Link href={`${caseHref}?view=candidates&candidate=${encodeURIComponent(current.id)}`} className="shrink-0 rounded-[2px] text-sm font-medium text-[#5B4381] underline underline-offset-4 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#69518C]">
-          View the demo case →
+          View the case →
         </Link>
       </div>
     </div>

@@ -12,6 +12,7 @@ import ImmunoPanel from "@/components/ImmunoPanel";
 import SignatureCard from "@/components/SignatureCard";
 import CombinationTable from "@/components/CombinationTable";
 import SampleQCCard, { type SampleQC } from "@/components/SampleQCCard";
+import { presentSampleQC } from "@/lib/sample-qc";
 import { DEMO_RESULTS, DEMO_ID } from "@/lib/demo-data";
 import { PublicCaseReport } from "@/components/workspace-wire/concept-a-phase-2";
 import type { CaseAudit } from "@/components/workspace-wire/case-audit";
@@ -51,6 +52,29 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const [customBusy, setCustomBusy] = useState(false);
 	const [customError, setCustomError] = useState<string | null>(null);
 	const [nearbyOpen, setNearbyOpen] = useState(false);
+	const [downloadBusy, setDownloadBusy] = useState<"patient" | "oncologist" | null>(null);
+	const [downloadError, setDownloadError] = useState<string | null>(null);
+
+	const downloadReport = async (kind: "patient" | "oncologist") => {
+		setDownloadBusy(kind);
+		setDownloadError(null);
+		try {
+			const blob = kind === "patient"
+				? await api.getPatientLetterPdf(params.id)
+				: await api.getOncologistReportPdf(params.id);
+			if (blob.type !== "application/pdf") throw new Error("The report is not available as a PDF.");
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `${params.id}-${kind === "patient" ? "patient-letter" : "oncologist-report"}.pdf`;
+			link.click();
+			URL.revokeObjectURL(url);
+		} catch (error) {
+			setDownloadError(error instanceof Error ? error.message : "Report download failed.");
+		} finally {
+			setDownloadBusy(null);
+		}
+	};
 
 	const { data, isLoading, isError, error } = useQuery<any>({
 		queryKey: ["results", params.id],
@@ -65,12 +89,13 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 
 	const normalizedStatus = (data?.status || "").toLowerCase();
 	const isComplete = ["complete", "completed", "done"].includes(normalizedStatus) || Boolean(data && !data.status);
+	const qcReady = isDemo || presentSampleQC(data?.sample_qc).tone === "pass";
 	const resultId = data?.result_id || data?.submission_id || params.id;
 
 	const repurposingQuery = useQuery<any>({
 		queryKey: ["repurposing", resultId],
 		queryFn: () => api.getRepurposing(resultId),
-		enabled: Boolean(!isDemo && isComplete && resultId),
+		enabled: Boolean(!isDemo && isComplete && qcReady && resultId),
 	});
 
 	const nearbyQuery = useQuery({
@@ -142,7 +167,22 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 		);
 	}
 
-	if (["failed", "error"].includes(normalizedStatus)) return <main className="p-8">Analysis failed. <Link href="/submit" className="underline">Return to submission</Link></main>;
+	if (["failed", "error"].includes(normalizedStatus)) {
+		const qcWithheld = data.recommendation_state === "withheld_qc";
+		return <main className="mx-auto max-w-3xl p-8">
+			<h1 className="text-xl font-semibold">{qcWithheld ? "Ranking withheld after quality check" : "Analysis failed"}</h1>
+			<p className="mt-2 text-sm">{data.message || "No result was produced for this submission."}</p>
+			{qcWithheld && <div className="mt-6"><SampleQCCard qc={data.sample_qc as SampleQC} /></div>}
+			<Link href="/submit" className="mt-6 inline-block underline">Return to submission</Link>
+		</main>;
+	}
+	if (!isDemo && isComplete && !qcReady) {
+		return <main className="mx-auto max-w-3xl p-8">
+			<h1 className="text-xl font-semibold">Ranking withheld after quality check</h1>
+			<p className="mt-2 text-sm">Sample quality has not been established for this result. No ranked candidates are available.</p>
+			<div className="mt-6"><SampleQCCard qc={data.sample_qc as SampleQC} /></div>
+		</main>;
+	}
 	if (!isComplete || repurposingQuery.isLoading) {
 		return <ResultsSkeleton />;
 	}
@@ -168,7 +208,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 	const patientExplanation: string = patientSummary?.explanation || data.plain_language_summary || data.summary || "";
 	const patientWhatNext: string[] = patientSummary?.what_next || [];
 
-	const pdfBase = `/api/results/${params.id}`;
 	const ws = isDemo ? featuredCase : buildCase({ ...data, mutations, submission_id: data.submission_id || params.id }, candidates);
 	const audit: CaseAudit = isDemo ? {} : {
 		recommendation_state: data.recommendation_state,
@@ -205,15 +244,16 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</div>
 						{/* PDF download buttons */}
 						<div className="flex flex-wrap gap-3">
-							<a href={`${pdfBase}/patient-letter.pdf`} download className={primaryBtn}>
+							<button type="button" onClick={() => downloadReport("patient")} disabled={downloadBusy !== null} className={primaryBtn}>
 								<Download size={16} aria-hidden="true" />
-								Download simple letter (for me)
-							</a>
-							<a href={`${pdfBase}/oncologist-report.pdf`} download className={secondaryBtn}>
+								{downloadBusy === "patient" ? "Downloading…" : "Download simple letter (for me)"}
+							</button>
+							<button type="button" onClick={() => downloadReport("oncologist")} disabled={downloadBusy !== null} className={secondaryBtn}>
 								<FileText size={16} aria-hidden="true" />
-								Download full report for doctor
-							</a>
+								{downloadBusy === "oncologist" ? "Downloading…" : "Download full report for doctor"}
+							</button>
 						</div>
+						{downloadError && <p role="alert" className="w-full text-[13px] text-[#9E4A3A]">{downloadError}</p>}
 					</div>
 
 					{patientExplanation && <p className={`mt-4 text-[14.5px] leading-[22px] ${ink}`}>{patientExplanation}</p>}

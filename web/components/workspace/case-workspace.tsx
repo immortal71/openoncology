@@ -21,24 +21,31 @@ export function CaseWorkspace({
   backLabel,
   initialView,
   initialCandidate,
+  initialCaseSources = false,
+  labReport = false,
 }: {
   ws: WsCase;
   backHref: string;
   backLabel: string;
   initialView?: string;
   initialCandidate?: string;
+  initialCaseSources?: boolean;
+  labReport?: boolean;
 }) {
   const [view, setView] = useState<ViewKey>(isView(initialView) ? initialView : "candidates");
   const [active, setActive] = useState(ws.candidates.some((c) => c.id === initialCandidate) ? (initialCandidate as string) : (ws.candidates[0]?.id ?? ""));
   const [announce, setAnnounce] = useState("");
-  const [sourceDetail, setSourceDetail] = useState(initialView === "sources" && ws.candidates.some(c => c.id === initialCandidate));
+  const [sourceDetail, setSourceDetail] = useState(initialView === "sources" && !initialCaseSources && ws.candidates.some(c => c.id === initialCandidate));
   const [sound, setSound] = useState(false);
   const reducedMotion = useReducedMotion();
   const ready = useRef(false);
   const current = ws.candidates.find((c) => c.id === active) ?? ws.candidates[0];
   const providerName = (source: string) => source.startsWith("OpenTargets") ? "OpenTargets" : source;
   const providerNames = Array.from(new Set(ws.candidates.flatMap(c => c.sources.map(providerName))));
-  const count = counts(ws, view === "sources" && !sourceDetail ? providerNames.length : current?.sources.length ?? 0);
+  const count = counts(ws, labReport || (view === "sources" && !sourceDetail) ? providerNames.length : current?.sources.length ?? 0);
+  const analysisStatus = ["complete", "completed"].includes(ws.status ?? "") ? "Complete" : ws.status ?? "Not recorded";
+  const reviewStatus = ws.reviewed === null ? "Not recorded" : !ws.reviewed ? "Pending" :
+    ws.reviewApproved === true ? "Report approved" : ws.reviewApproved === false ? "Flagged" : "Outcome not recorded";
 
   useEffect(() => {
     if (!ready.current) {
@@ -47,10 +54,14 @@ export function CaseWorkspace({
     }
     const q = new URLSearchParams(window.location.search);
     q.set("view", view);
-    if (view === "sources" && !sourceDetail) q.delete("candidate");
+    if (labReport) {
+      if (view === "sources" && !sourceDetail) q.set("scope", "case");
+      else q.delete("scope");
+    }
+    if (!labReport && view === "sources" && !sourceDetail) q.delete("candidate");
     else if (active) q.set("candidate", active);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}?${q.toString()}`);
-  }, [view, active, sourceDetail]);
+  }, [view, active, sourceDetail, labReport]);
 
   const select = (id: string) => {
     setActive(id);
@@ -61,7 +72,16 @@ export function CaseWorkspace({
     if (sound) void new Audio("/audio/result-click.wav").play().catch(() => {});
     setSourceDetail(true);
     setView("sources");
-    requestAnimationFrame(() => document.getElementById(`${ID}-tab-sources`)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => document.getElementById(`${ID}-tab-sources`)?.focus({ preventScroll: !labReport }));
+  };
+  const returnToCandidate = () => {
+    setView("candidates");
+    requestAnimationFrame(() => {
+      const panel = document.getElementById(`${ID}-panel`);
+      const target = Array.from(panel?.querySelectorAll<HTMLElement>('article h2[tabindex="-1"], [role="radio"][aria-checked="true"]') ?? [])
+        .find(element => element.getClientRects().length > 0);
+      target?.focus();
+    });
   };
 
   return (
@@ -80,13 +100,27 @@ export function CaseWorkspace({
               {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
             <a href={METHODS_URL} target="_blank" rel="noreferrer" className={`hidden items-center gap-1 text-[13px] sm:flex ${focus}`}>Methods <ArrowUpRight size={14} /></a>
-            <button type="button" disabled={!current} onClick={() => current && downloadCaseReport(ws, current)} className={`flex items-center gap-2 rounded-md bg-[#26222c] px-3 py-2 text-xs font-medium text-white hover:bg-[#493e56] ${focus}`}><Download size={14} />Candidate PDF</button>
+            <button type="button" disabled={!current} onClick={() => current && downloadCaseReport(ws, current, labReport)} className={`flex min-w-0 items-center gap-2 rounded-md bg-[#26222c] px-3 py-2 text-xs font-medium text-white hover:bg-[#493e56] ${focus}`}><Download size={14} className="shrink-0" />{labReport && current ? `${current.name} PDF` : "Candidate PDF"}</button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1440px] px-3 pb-10 pt-4 sm:px-9 sm:pt-6">
-        <div className="relative isolate overflow-hidden rounded-t-[10px] bg-[#2b2534] px-5 py-4 text-[#fbf8ff] sm:px-8 sm:py-4">
+        {labReport ? (
+          <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-t-[10px] bg-[#302939] px-5 py-4 text-[#fbf8ff] sm:px-8">
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em]">{ws.title}</h1>
+                {ws.demo && <span className="rounded border border-[#706577] px-1.5 py-0.5 text-[11px] text-[#ece5f1]">Demo case</span>}
+              </div>
+              <p className="mt-1 text-[14px] text-[#ded7e3]">{ws.tumor}</p>
+            </div>
+            <dl className="flex gap-6 text-[13px] sm:gap-8">
+              <div><dt className="text-xs text-[#c6bccc]">Analysis</dt><dd className="mt-1 font-medium">{analysisStatus}</dd></div>
+              <div className="border-l border-[#605666] pl-6 sm:pl-8"><dt className="text-xs text-[#c6bccc]">Oncologist review</dt><dd className="mt-1 font-medium">{reviewStatus}</dd></div>
+            </dl>
+          </header>
+        ) : <div className="relative isolate overflow-hidden rounded-t-[10px] bg-[#2b2534] px-5 py-4 text-[#fbf8ff] sm:px-8 sm:py-4">
           <svg aria-hidden="true" viewBox="0 0 550 160" preserveAspectRatio="none" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden h-full w-[50%] lg:block">
             {Array.from({length: 32}, (_, i) => <path key={i} d={`M 0 ${166+i*2} C 145 ${146-i}, 220 ${-56+i*4}, 350 ${40+i*2} S 500 ${135-i*5}, 560 ${-16+i*2}`} fill="none" stroke={i === 15 ? "#cb95ac" : "#aa9ab8"} strokeOpacity={i === 15 ? .65 : .26} strokeWidth=".8" />)}
           </svg>
@@ -98,9 +132,9 @@ export function CaseWorkspace({
           <p className="mt-2 text-sm text-[#f0eaf3]">{ws.tumor}</p>
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[#ddd4e3]">
             <span>Analysis · {ws.status === "complete" || ws.status === "completed" ? "Complete" : ws.status ?? "Not recorded"}</span>
-            <span>Oncologist review · {ws.reviewed === null ? "Not recorded" : ws.reviewed ? "Reviewed" : "Pending"}</span>
+            <span>Oncologist review · {reviewStatus}</span>
           </p>
-        </div>
+        </div>}
         <Tabs.Root value={view} onValueChange={(value) => { if (isView(value)) { setSourceDetail(false); setView(value); } }} className={`rounded-b-[10px] border ${line} bg-white`}>
           <Tabs.List aria-label="Case sections" className="flex justify-between gap-1 border-b border-[#dedadf] px-3 sm:justify-start sm:gap-7 sm:px-8">
             {VIEWS.map(({key, label: name, icon: Icon}) => (
@@ -112,15 +146,16 @@ export function CaseWorkspace({
             ))}
           </Tabs.List>
           <div role="tabpanel" id={`${ID}-panel`} aria-labelledby={`${ID}-tab-${view}`} className="min-w-0">
-            {view === "candidates" && (current
-              ? <CandidatesView ws={ws} list={ws.candidates} activeId={current.id} onSelect={select} onSources={toSources} />
-              : <p className="p-8">No ranked candidates for this case.</p>)}
+            {(labReport || view === "candidates") && <div hidden={view !== "candidates"}>{current
+              ? <CandidatesView labReport={labReport} openDetail={labReport && Boolean(initialCandidate)} ws={ws} list={ws.candidates} activeId={current.id} onSelect={select} onSources={toSources} />
+              : <p className="p-8">No ranked candidates for this case.</p>}</div>}
             {view === "variants" ? <VariantsView ws={ws} /> : null}
             {view === "sources" ? (
               sourceDetail && current ? (
                 <>
                   <button type="button" onClick={() => { setSourceDetail(false); requestAnimationFrame(() => document.getElementById(`source-entry-${active}`)?.focus()); }} className={`mx-4 mt-4 inline-flex min-h-10 items-center gap-2 rounded px-2 text-sm font-medium text-[#584493] hover:bg-[#f2eff3] sm:mx-6 ${focus}`}><ArrowLeft size={15} aria-hidden="true" />Back to Sources</button>
-                  <SourcesView ws={ws} c={current} />
+                  {labReport && <button type="button" onClick={returnToCandidate} className={`inline-flex min-h-10 items-center px-2 text-sm font-medium text-[#584493] hover:underline ${focus}`}>Return to {current.name}</button>}
+                  <SourcesView labReport={labReport} ws={ws} c={current} />
                 </>
               ) : (
                 <section className="px-5 py-6 sm:px-8">
@@ -152,7 +187,7 @@ export function CaseWorkspace({
                 </section>
               )
             ) : null}
-            {view === "gaps" ? <GapsView ws={ws} /> : null}
+            {view === "gaps" ? <GapsView ws={ws} labReport={labReport} /> : null}
           </div>
         </Tabs.Root>
         {ws.summary || ws.nextSteps.length ? (

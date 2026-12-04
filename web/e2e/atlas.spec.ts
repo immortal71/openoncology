@@ -18,7 +18,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
       return pixels.some((value, i) => i % 4 === 3 && value > 10);
     }), { message: "The visible evidence ribbon has painted pixels" }).toBe(true);
-    await nav.getByRole("link", { name: /demo/i }).click();
+    await nav.getByRole("link", { name: /^(View the case|Case)$/ }).click();
     await expect(page.getByRole("heading", { name: "KRAS G12C", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sotorasib", exact: true })).toBeVisible();
     await expect(page.getByText(/They are not response probabilities/)).toBeVisible();

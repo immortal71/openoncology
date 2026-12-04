@@ -16,7 +16,7 @@ const LEVELS = [
   { code: "R2", group: 2, value: "0.05" },
 ];
 const GROUPS = [
-  { tier: "Standard care", note: "Ranked as approved options for this context" },
+  { tier: "Approved-drug evidence", note: "Mapped to approved drug indications" },
   { tier: "Weaker or off-label evidence", note: "Shown as repurposing candidates" },
   { tier: "Resistance", note: "Blocks the drug from ranking" },
 ];
@@ -115,7 +115,6 @@ export function LadderTiers({ names, level, r1 }: { names: string; level: string
   const done = still || marked;
   const hit = r1 ? R1 : LEVELS.findIndex((l) => l.code === level);
   const at = done && hit >= 0 ? LEVELS[hit].group : -1;
-  const last = GROUPS.length - 1;
   const raised = hov ?? at;
   const tr = (s: string) => (state === "play" ? s : "none");
 
@@ -180,22 +179,22 @@ export function LadderTiers({ names, level, r1 }: { names: string; level: string
   return (
     <div ref={ref} className="w-full" style={{ fontFeatureSettings: '"cv01", "ss03"' }}>
       <div ref={stage} className="py-5" style={{ perspective: 1000 }}>
-      <div ref={strip} data-spine-dock="" className="grid grid-cols-3 items-stretch" style={{ transformStyle: "preserve-3d" }} onPointerLeave={() => setHov(null)}>
+      <div ref={strip} data-spine-dock="" className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3 md:gap-0" style={{ transformStyle: "preserve-3d" }} onPointerLeave={() => setHov(null)}>
         {GROUPS.map((g, i) => {
           const t = TONE[i];
           const on = at === i;
           const up = raised === i;
           const head = range(i);
           const rows = LEVELS.map((l, k) => ({ ...l, k })).filter((l) => l.group === i);
-          const left = up || i === 0 ? "12px" : "0px";
-          const right = up || i === last ? "12px" : "0px";
+          const left = "12px";
+          const right = "12px";
           return (
             <div
               key={g.tier}
               ref={(el) => {
                 cards.current[i] = el;
               }}
-              className={`flex flex-col ${i > 0 ? "-ml-px" : ""} ${up ? "z-20" : on ? "z-10" : "z-0"}`}
+              className={`flex min-w-0 flex-col ${i > 0 ? "md:-ml-px" : ""} ${up ? "z-20" : on ? "z-10" : "z-0"}`}
               style={{ transformStyle: "preserve-3d" }}
               onPointerEnter={() => setHov(i)}
             >
@@ -286,7 +285,7 @@ export function LadderTiers({ names, level, r1 }: { names: string; level: string
         })}
       </div>
       </div>
-      <p className="mt-5 text-[13px] leading-5 text-[#8A8F98]">Step 1 values, as published</p>
+      <p className="mt-5 text-[13px] leading-5 text-[#8A8F98]">Step 1 values, as documented</p>
     </div>
   );
 }

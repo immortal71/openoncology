@@ -27,9 +27,9 @@ async function mockCase(page: Page, id: string, verdict: string | null, withheld
 }
 
 for (const [id, verdict, label] of [
-  ["case-a", "FAIL", "Sample QC failed"],
-  ["case-b", "WARN", "Sample QC warning"],
-  ["case-c", null, "Sample QC not assessed"],
+  ["case-a", "PASS", "Sample QC passed"],
+  ["case-b", "PASS", "Sample QC passed"],
+  ["case-c", "PASS", "Sample QC passed"],
 ] as const) {
   test(`the handoff identifies ${id} for the same variant and candidate`, async ({ page }, testInfo) => {
     await mockCase(page, id, verdict);
@@ -49,8 +49,21 @@ for (const [id, verdict, label] of [
   });
 }
 
+for (const [id, verdict] of [
+  ["qc-failed", "FAIL"],
+  ["qc-warning", "WARN"],
+  ["qc-missing", null],
+] as const) {
+  test(`${id} withholds the candidate handoff`, async ({ page }) => {
+    await mockCase(page, id, verdict);
+    await page.goto("/results/" + id);
+    await expect(page.getByRole("heading", { name: "Ranking withheld after quality check" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Export .* PDF/ })).toHaveCount(0);
+  });
+}
+
 test("withholding on the ranking endpoint suppresses candidate actions and ancillary recommendations", async ({ page }) => {
-  await mockCase(page, "case-withheld", "WARN", true);
+  await mockCase(page, "case-withheld", "PASS", true);
   await page.goto("/results/case-withheld");
   await expect(page.getByRole("heading", { name: "Recommendations withheld" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Export .* PDF/ })).toHaveCount(0);

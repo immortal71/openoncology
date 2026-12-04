@@ -3,22 +3,19 @@ import { test, expect } from "@playwright/test";
 const DEMO_ID = "demo-nsclc-kras-g12c";
 
 /**
- * The submit -> results journey, driven entirely through demo mode so it needs
- * no backend. The submit page's real form POSTs to the API; the supported
- * backend-free path is its "View demo results" action, which routes to the
- * demo results page. We assert the full KRAS G12C case renders end to end.
+ * Check that the upload form loads and that the Atlas demo case renders
+ * without a backend.
  */
-test.describe("submit -> results journey (demo mode)", () => {
-  test("submit page loads and offers the live demo", async ({ page }) => {
+test.describe("submit form and demo results", () => {
+  test("submit page loads the upload form", async ({ page }) => {
     await page.goto("/submit");
     await expect(page.getByRole("heading", { name: "Submit case files" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Cancer type" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /View demo results/i })).toBeVisible();
   });
 
-  test("View demo results navigates to the rendered KRAS G12C case", async ({ page }) => {
-    await page.goto("/submit");
-    await page.getByRole("link", { name: /View demo results/i }).click();
+  test("Atlas links to the rendered KRAS G12C case", async ({ page }) => {
+    await page.goto("/atlas");
+    await page.getByRole("link", { name: /Explore the demo case/i }).click();
 
     await expect(page).toHaveURL(new RegExp(`/results/${DEMO_ID}`));
 

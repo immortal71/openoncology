@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  distDir: process.env.OO_NEXT_DIST_DIR || '.next',
   devIndicators: false,
   async redirects() {
     const resultPreviews = ['results', 'ws-a', 'ws-a1', 'ws-a2', 'ws-a-phase-2', 'ws-b'];

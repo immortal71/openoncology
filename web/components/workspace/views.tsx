@@ -5,7 +5,7 @@ import { VariantMeasurements } from "./variant-measurements";
 import { ArrowUpRight, ChevronRight, Database, FileSearch } from "lucide-react";
 import { parseProteinChange, PROTEIN_REFERENCE } from "@/lib/protein";
 import { GAP_LABELS, sourceRow, type GapState, type WsCandidate, type WsCase, type WsVariant } from "@/lib/workspace";
-import { Fade, focus, ink, label, line, linkText, Missing, muted, Th, ViewHeading } from "./parts";
+import { Fade, focus, ink, line, linkText, Missing, muted, Th, ViewHeading } from "./parts";
 
 
 function LookupDetail({ v, cancerType }: { v: WsVariant; cancerType: string }) {
@@ -81,8 +81,53 @@ function VariantInspector({ v, ws }: { v: WsVariant; ws: WsCase }) {
   );
 }
 
-export function SourcesView({ ws, c, compact = false }: { ws: WsCase; c: WsCandidate; compact?: boolean }) {
+function ScoringInputs({ c }: { c: WsCandidate }) {
+  if (!c.hidden.length) return null;
+  return (
+    <details className="mt-4 max-w-[76ch] text-[13px]">
+      <summary className={`cursor-pointer py-2 font-medium ${focus}`}>Other scoring inputs ({c.hidden.length})</summary>
+      <ul className="divide-y divide-[#E2DEE6]">
+        {c.hidden.map(h => <li className="flex justify-between gap-3 py-2" key={h.name}><span>{h.name}</span><span className={muted}>{h.reason}</span></li>)}
+      </ul>
+    </details>
+  );
+}
+
+function CandidateSourceReport({ c }: { c: WsCandidate }) {
+  return (
+    <section className="px-5 pb-8 pt-5 sm:px-8 lg:px-10">
+      <header className="mb-5 border-b border-[#dcd6df] pb-5">
+        <h2 className="break-words text-[28px] font-semibold leading-tight tracking-[-0.04em]">Sources for {c.name}</h2>
+        <p className={`mt-1.5 ${body}`}>{c.sources.length} listed {c.sources.length === 1 ? "provider" : "providers"} · Exact citations were not stored.</p>
+      </header>
+      {c.sources.length ? (
+        <ul className="divide-y divide-[#ded9e2] border-b border-[#ded9e2]">
+          {c.sources.map(source => {
+            const row = sourceRow(source, c, null);
+            return (
+              <li key={source} className="grid items-start gap-4 py-5 first:pt-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                <div className="flex items-start gap-3">
+                  <span className="mt-px rounded-md bg-[#f0ebf5] p-2 text-[#645078]"><Database size={16} aria-hidden="true" /></span>
+                  <div><h3 className="break-words text-[17px] font-semibold tracking-[-0.02em]">{row.name}</h3><p className={body}>{row.provides}</p></div>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]">
+                  <div><dt className={small}>Recorded value</dt><dd className="mt-1 font-medium tabular-nums">{row.value}</dd></div>
+                  <div><dt className={small}>Saved citation</dt><dd className="mt-1">Not stored</dd></div>
+                  {row.lookup && <div className="col-span-2"><dt className="sr-only">Live provider page</dt><dd><ExternalLookup href={row.lookup.href}>Open {row.name} drug page</ExternalLookup></dd></div>}
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className={body}>No provider was recorded for this candidate.</p>}
+      <ScoringInputs c={c} />
+    </section>
+  );
+}
+
+export function SourcesView({ ws, c, compact = false, labReport = false }: { ws: WsCase; c: WsCandidate; compact?: boolean; labReport?: boolean }) {
   if (compact) return <CompactSources ws={ws} c={c} />;
+  if (labReport) return <CandidateSourceReport c={c} />;
   return (
     <section className={pagePad}>
       <h2 className={sectionTitle}>Sources for {c.name}</h2>
@@ -111,7 +156,7 @@ export function SourcesView({ ws, c, compact = false }: { ws: WsCase; c: WsCandi
         <FileSearch size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-[#776C84]" />
         <div><h3 className="text-[13px] font-semibold">Citation availability</h3><p className={`mt-1 ${body}`}>The result records provider names. The original evidence records and citations were not saved with this candidate.</p></div>
       </div>
-      {c.hidden.length > 0 && <details className="mt-4 max-w-[76ch] text-[13px]"><summary className={`cursor-pointer py-2 font-medium ${focus}`}>Other scoring inputs ({c.hidden.length})</summary><ul className="divide-y divide-[#E2DEE6]">{c.hidden.map(h => <li className="flex justify-between gap-3 py-2" key={h.name}><span>{h.name}</span><span className={muted}>{h.reason}</span></li>)}</ul></details>}
+      <ScoringInputs c={c} />
     </section>
   );
 }
@@ -249,7 +294,7 @@ export function VariantsView({ ws, compact = false }: { ws: WsCase; compact?: bo
 }
 const ORDER: GapState[] = ["lookup_failed", "not_recorded", "not_assessed", "not_supplied"];
 
-export function GapsView({ ws, compact = false }: { ws: WsCase; compact?: boolean }) {
+export function GapsView({ ws, compact = false, labReport = false }: { ws: WsCase; compact?: boolean; labReport?: boolean }) {
   const [filter, setFilter] = useState<GapState | null>(null);
   const heading = (
     <ViewHeading label="Known gaps" title={`${ws.gaps.length} items not in this result`} sub="Listed so a missing value isn't mistaken for a negative finding" />
@@ -276,8 +321,8 @@ export function GapsView({ ws, compact = false }: { ws: WsCase; compact?: boolea
   const visible = filter ? groups.filter(g => g.state === filter) : groups;
   return (
     <section className={pagePad}>
-      <h2 className={sectionTitle}>Evidence gaps</h2>
-      <p className={`mt-1 ${body}`}>{ws.gaps.length} missing or unavailable fields in this result</p>
+      <h2 className={labReport ? "text-[28px] font-semibold leading-tight tracking-[-0.04em]" : sectionTitle}>Evidence gaps</h2>
+      <p className={`mt-1 ${body}`}>{labReport ? `${ws.gaps.length} missing or unavailable fields across this case` : `${ws.gaps.length} missing or unavailable fields in this result`}</p>
       <div role="group" aria-label="Filter gaps by status" className="my-4 flex flex-wrap gap-1.5">
         {[{ state: null, title: "All", count: ws.gaps.length }, ...groups.map(g => ({ state: g.state, title: GAP_LABELS[g.state], count: g.items.length }))].map(option => (
           <button key={option.state ?? "all"} type="button" aria-pressed={filter === option.state} onClick={() => setFilter(option.state)}
@@ -292,7 +337,7 @@ export function GapsView({ ws, compact = false }: { ws: WsCase; compact?: boolea
             <h3 className={`mb-2 flex items-baseline gap-2 text-xs font-medium ${group.state === "lookup_failed" ? "text-[#855B18]" : ink}`}>{GAP_LABELS[group.state]}<span className="font-mono text-[11px] font-normal text-[#625E68]">{group.items.length}</span></h3>
             <ul className="divide-y divide-[#EBE8EC]">
               {group.items.map(g => <li key={`${g.item}-${g.scope}`} className="grid gap-x-5 gap-y-1 py-2.5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-                <div><span className="block text-[13px] font-medium">{g.item}</span><span className="break-words text-xs text-[#625E68]">{g.scope ?? "Case"}</span></div>
+                <div><span className="block text-[13px] font-medium">{g.item}</span><span className="break-words text-xs text-[#625E68]">{labReport ? (g.scope ? `For ${g.scope}` : "Across this case") : (g.scope ?? "Case")}</span></div>
                 <p className={body}>{g.note}</p>
               </li>)}
             </ul>

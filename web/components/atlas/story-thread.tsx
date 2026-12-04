@@ -6,7 +6,7 @@ import { NodeMark, pinchPoint, type Pt, type ThreadNode } from "@/components/atl
 
 const STROKE = "#69518C";
 const EVIDENCE_AT = 0.5;
-const LIFT = 34;
+const LIFT = 180;
 const MISSING = "#AD7629";
 const STRAND_GAP = 19;
 const STRAND_MIN = 14;
@@ -105,15 +105,21 @@ export function StoryThread({ wrap, art, nodes, strands }: { wrap: React.RefObje
       const x = a.left - o.left;
       const top = frame.getBoundingClientRect().top - o.top;
       const panel = a.top - o.top;
-      const d = `M${s.x.toFixed(1)} ${s.y.toFixed(1)} C${(s.x - (s.x - x) * 0.6).toFixed(1)} ${(s.y - LIFT).toFixed(1)} ${x.toFixed(1)} ${(top - (top - s.y) * 0.78).toFixed(1)} ${x.toFixed(1)} ${top.toFixed(1)} V${panel.toFixed(1)}`;
+      const pull = s.x - x;
+      const d = `M${s.x.toFixed(1)} ${s.y.toFixed(1)} C${(s.x - pull * 0.18).toFixed(1)} ${(s.y - LIFT).toFixed(1)} ${(x - Math.min(120, pull * 0.4)).toFixed(1)} ${(top - (top - s.y) * 0.55).toFixed(1)} ${x.toFixed(1)} ${top.toFixed(1)} V${panel.toFixed(1)}`;
       setGeo({ w: o.width, h: o.height, d, top, entry: x, start: s });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(root);
     ro.observe(ribbon);
+    const mo = new MutationObserver(measure);
+    mo.observe(ribbon, { attributes: true, attributeFilter: ["class"] });
     document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [wrap, art]);
 
   useLayoutEffect(() => {
@@ -184,7 +190,7 @@ export function StoryThread({ wrap, art, nodes, strands }: { wrap: React.RefObje
 
   if (!geo) return null;
   const [variant, evidence, drug] = nodes;
-  const entry = { x: geo.entry, y: geo.top - 44 };
+  const entry = { x: geo.entry, y: geo.top - 140 };
 
   const pick = (id: string) => {
     const send = (instant: boolean) => window.dispatchEvent(new CustomEvent("atlas:pick", { detail: { id, instant } }));
@@ -258,12 +264,7 @@ export function StoryThread({ wrap, art, nodes, strands }: { wrap: React.RefObje
       {variant ? <NodeMark node={variant} at={geo.start} ring place="left" hot={hot === 0} onHot={link(0)} /> : null}
       {evidence && mid ? <NodeMark node={evidence} at={mid} ring={false} place="aboveLeft" hot={hot === 1} onHot={link(1)} /> : null}
       {frayed ? (
-        <div aria-hidden="true" className="absolute flex -translate-x-full items-center gap-4" style={{ left: frayed.loose[0].end.x - FRAY - 6, top: frayed.loose[0].end.y - frayed.gap / 2 }}>
-          <span data-fray-tag="" className="text-right font-mono text-[11.5px] uppercase leading-[16px] tracking-[0.06em] text-[#5B5566]">
-            Not in
-            <br />
-            this result
-          </span>
+        <div aria-hidden="true" className="absolute flex -translate-x-full items-center" style={{ left: frayed.loose[0].end.x - FRAY - 6, top: frayed.loose[0].end.y - frayed.gap / 2 }}>
           <span data-fray-tag="" className="flex flex-col items-end font-mono text-[12px] text-[#86561A]">
             {frayed.loose.map((s) => (
               <span key={s.name} className="whitespace-nowrap" style={{ height: frayed.gap, lineHeight: `${frayed.gap}px` }}>

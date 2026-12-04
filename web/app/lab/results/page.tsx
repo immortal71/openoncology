@@ -10,13 +10,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function ResultsLabPage({ searchParams }: { searchParams: Promise<{ view?: string; candidate?: string }> }) {
+export default async function ResultsLabPage({ searchParams }: { searchParams: Promise<{ view?: string; candidate?: string; scope?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { view, candidate } = await searchParams;
+  const { view, candidate, scope } = await searchParams;
   const ws = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
   return (
     <div className={atlasSans.variable}>
-      <CaseWorkspace ws={ws} backHref="/lab/atlas" backLabel="Home" initialView={view} initialCandidate={candidate} />
+      <CaseWorkspace labReport ws={ws} backHref="/lab/atlas" backLabel="Home" initialView={view} initialCandidate={candidate} initialCaseSources={scope === "case"} />
     </div>
   );
 }

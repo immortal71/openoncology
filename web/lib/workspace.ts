@@ -31,6 +31,7 @@ export type CaseResult = {
   } | null;
   mutations: CaseMutation[];
   oncologist_reviewed?: boolean;
+  oncologist_approved?: boolean | null;
   cosmic_sample_count?: number | null;
   cbioportal_data?: unknown;
 };
@@ -95,6 +96,7 @@ export type WsCase = {
   demo: boolean;
   status: string | null;
   reviewed: boolean | null;
+  reviewApproved: boolean | null;
   variants: WsVariant[];
   lead: WsVariant | null;
   candidates: WsCandidate[];
@@ -224,6 +226,7 @@ export function buildCase(result: CaseResult, candidates: CaseCandidate[], opts:
     demo: Boolean(opts.demo),
     status: result.status ?? null,
     reviewed: typeof result.oncologist_reviewed === "boolean" ? result.oncologist_reviewed : null,
+    reviewApproved: typeof result.oncologist_approved === "boolean" ? result.oncologist_approved : null,
     variants,
     lead,
     candidates: ranked,

@@ -1,7 +1,8 @@
 import { ink, line, muted } from "@/components/workspace/parts";
 
-export function SubmissionSteps({ active }: { active: 0 | 1 | 2 }) {
+export function SubmissionSteps({ active, monochrome = false }: { active: 0 | 1 | 2; monochrome?: boolean }) {
   const steps = ["Upload", "Analysis", "Results"] as const;
+  const current = monochrome ? "bg-neutral-900 text-white" : "bg-[#69518C] text-white";
   return (
     <ol aria-label="Submission progress" className="flex items-center gap-0">
       {steps.map((step, i) => (
@@ -9,7 +10,7 @@ export function SubmissionSteps({ active }: { active: 0 | 1 | 2 }) {
           <div className="flex items-center gap-1.5">
             <span
               className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-mono text-[12px] font-medium ${
-                i < active ? "bg-[#EEE9F4] text-[#513C68]" : i === active ? "bg-[#69518C] text-white" : `border ${line} bg-white text-[#625E68]`
+                i === active ? current : monochrome ? "border border-neutral-300 bg-white text-neutral-600" : i < active ? "bg-[#EEE9F4] text-[#513C68]" : `border ${line} bg-white text-[#625E68]`
               }`}
             >
               {i + 1}
