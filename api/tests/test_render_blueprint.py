@@ -155,7 +155,9 @@ def test_free_blueprint_migrates_at_start_because_free_has_no_predeploy(free):
     (api,) = _services(free, "web")
     assert "preDeployCommand" not in api
     command = api["dockerCommand"]
-    assert command.index("alembic upgrade head") < command.index("uvicorn")
+    script_name = command.split()[-1]
+    script = (REPO_ROOT / "api" / script_name).read_text()
+    assert script.index("alembic upgrade head") < script.index("uvicorn")
 
 
 def test_free_blueprint_runs_tasks_inline_on_local_storage(free):
