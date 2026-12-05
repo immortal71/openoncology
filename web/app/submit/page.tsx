@@ -9,10 +9,11 @@ import { z } from "zod";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { Upload, FileText, Dna, CheckCircle, AlertCircle } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, INVITE_MODE } from "@/lib/api";
 import { atlasSans } from "@/lib/atlas-font";
 
 const schema = z.object({
+  invite_code: z.string().max(128).optional(),
   cancer_type: z.string().min(2, "Please specify the cancer type").max(128),
   biopsy_file: z
     .instanceof(File)
@@ -105,6 +106,11 @@ export default function SubmitPage() {
     setErrorMsg("");
 
     try {
+      if (INVITE_MODE) {
+        const code = (data.invite_code ?? "").trim();
+        if (!code) throw new Error("Enter your invite code to submit.");
+        await api.inviteLogin(code);
+      }
       const form = new FormData();
       form.append("biopsy_file", data.biopsy_file);
       form.append("dna_file", data.dna_file);
@@ -150,6 +156,13 @@ export default function SubmitPage() {
 
         <div className={`overflow-hidden rounded-2xl border ${line} bg-white shadow-sm`}>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 p-5 sm:p-7">
+            {INVITE_MODE ? (
+              <div>
+                <label htmlFor="invite-code" className={`mb-1.5 block text-[13px] font-medium ${ink}`}>Invite code</label>
+                <input id="invite-code" type="password" autoComplete="off" {...register("invite_code")} placeholder="Issued by the OpenOncology team" className={cardField} />
+                <p className={`mt-1 text-[12.5px] leading-[19px] ${muted}`}>Submissions are limited to invited reviewers.</p>
+              </div>
+            ) : null}
             <div>
               <label htmlFor="cancer-type" className={`mb-1.5 block text-[13px] font-medium ${ink}`}>Cancer type</label>
               <input id="cancer-type" {...register("cancer_type")} placeholder="e.g. Lung adenocarcinoma" className={cardField} />

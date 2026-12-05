@@ -130,6 +130,14 @@ The scientific owner should decide what the ranking run can persist for each can
 - **Interim**: docs/METHODS.md states that the files are constructed examples.
 - **Risk**: scientific
 
+### OO-41: Hosted VCF submissions need an annotation path in production
+- **Why**: `_run_nextflow_pipeline` skips Nextflow for a VCF only when `ENVIRONMENT=development`, and the API image has no Nextflow. The free Render deployment sets `ALLOW_PREANNOTATED_VCF=true`: a VCF whose INFO already carries GENE and HGVS is used as submitted, anything else fails visibly, and every result carries a notice that annotation was not performed here. That is an interim, not a resolution. Still open: a worker image with Nextflow, Conda and the OpenCRAVAT databases for FASTQ, BAM and unannotated VCFs, and review of whether results on submitter annotation are acceptable for the validation cases.
+- **Files**: api/workers/genomic_worker.py, api/Dockerfile, deploy/render/full.yaml, docs/RUNBOOK_RENDER_DEPLOY.md
+- **Acceptance**:
+  - A FASTQ or unannotated VCF submitted through the hosted site reaches a complete result
+  - A failed worker job ends in a visible failure state on screen, API and PDF
+- **Risk**: scientific
+
 ### OO-37: Expose sequencing evidence and the justifying variant in the results API
 - **Why**: The redesigned Results page has a variant drawer and therapy groups, following the conventions of genomic reports. Pathologists look at VAF first: a TP53 variant near 50% raises the germline question. The drawer has to say "Not in this result" for VAF, depth, ClinVar and COSMIC, although `api/models/mutation.py` already stores `vaf`, `depth`, `clinvar_id` and `cosmic_id`. Drug rows also can't say which variant and OncoKB level justify them, so in a multi-variant case a Level 1 drug's alteration is unclear.
 - **Files**: api/routes/results.py (serialisers around lines 104, 227, 332 and 387), api/tests for the results routes, web/lib/api.ts types, web/components/results/variant-drawer.tsx

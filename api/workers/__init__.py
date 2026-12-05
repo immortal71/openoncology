@@ -22,7 +22,9 @@ def _redis_reachable(redis_url: str) -> bool:
         return False
 
 
-_local_inline_tasks = settings.environment == "development" and not _redis_reachable(settings.redis_url)
+_local_inline_tasks = settings.celery_inline or (
+    settings.environment == "development" and not _redis_reachable(settings.redis_url)
+)
 
 celery_app = Celery(
     "openoncology",

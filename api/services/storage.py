@@ -32,6 +32,8 @@ def _minio_reachable(endpoint: str) -> bool:
 
 
 def _use_local_storage() -> bool:
+    if settings.storage_backend == "local":
+        return True
     return settings.environment == "development" and not _minio_reachable(settings.minio_endpoint)
 
 

@@ -29,6 +29,29 @@ class Settings(BaseSettings):
     secret_key: str = "dev-secret-key-change-in-production"
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
+    # How callers prove who they are. "keycloak" is the default and the only mode
+    # the Helm chart uses. "invite" replaces Keycloak with a shared-secret login
+    # for a small closed evaluation: a caller posts an invite code to
+    # /api/auth/invite and receives a short-lived token for that code. Invite mode
+    # stops being a stand-in the moment real accounts or audit identity matter, so
+    # it requires INVITE_CODES and never silently falls back to the other mode.
+    auth_mode: str = "keycloak"
+    invite_codes: str = ""
+    invite_token_ttl_minutes: int = 480
+
+    # Single-instance deployments (a free web service with no worker processes).
+    # celery_inline runs every task inside the API process instead of queueing it,
+    # and storage_backend="local" keeps uploads on the instance's own disk, which
+    # is ephemeral on most free hosts. Both trade durability and throughput for
+    # needing no extra services, so neither is the default.
+    celery_inline: bool = False
+    storage_backend: str = "s3"
+
+    # Accept a VCF that was already annotated upstream (GENE and HGVS in INFO)
+    # without running the annotation pipeline here. Off by default: the result
+    # then rests on the submitter's annotation, so every such result is stamped.
+    allow_preannotated_vcf: bool = False
+
     # Database
     database_url: str = "sqlite+aiosqlite:///./openoncology_dev.db"
     bootstrap_schema_in_dev: bool = True
@@ -165,6 +188,16 @@ class Settings(BaseSettings):
     # Observability
     sentry_dsn: str = ""  # Set to Sentry DSN in production to enable error tracking
 
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg_driver(cls, v: str) -> str:
+        # Managed Postgres hands out plain postgres:// or postgresql:// URLs, and
+        # SQLAlchemy would pick the sync psycopg2 driver for them. The API is async.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix):]
+        return v
+
     @field_validator("secret_key")
     @classmethod
     def _validate_secret_key(cls, v: str, info) -> str:
@@ -176,6 +209,28 @@ class Settings(BaseSettings):
             )
         return v
 
+    @property
+    def invite_code_list(self) -> list[str]:
+        return [c.strip() for c in (self.invite_codes or "").split(",") if c.strip()]
+
+    @model_validator(mode="after")
+    def _validate_auth_mode(self) -> "Settings":
+        if self.auth_mode not in {"keycloak", "invite"}:
+            raise ValueError("AUTH_MODE must be 'keycloak' or 'invite'")
+        if self.storage_backend not in {"s3", "local"}:
+            raise ValueError("STORAGE_BACKEND must be 's3' or 'local'")
+        if self.auth_mode == "invite":
+            codes = self.invite_code_list
+            if not codes:
+                raise ValueError("AUTH_MODE=invite requires INVITE_CODES")
+            if any(len(c) < 16 for c in codes):
+                raise ValueError("Every invite code must be at least 16 characters")
+            if len(set(codes)) != len(codes):
+                raise ValueError("INVITE_CODES contains a duplicate")
+            if self.invite_token_ttl_minutes < 1:
+                raise ValueError("INVITE_TOKEN_TTL_MINUTES must be positive")
+        return self
+
     @model_validator(mode="after")
     def _validate_production_settings(self) -> "Settings":
         # Applies to staging as much as production. Staging for a system holding
@@ -186,9 +241,9 @@ class Settings(BaseSettings):
                 logging.getLogger("openoncology.config").warning(
                     "SENTRY_DSN is not set — errors in production will not be tracked"
                 )
-            if self.minio_secret_key == "password":
+            if self.storage_backend == "s3" and self.minio_secret_key == "password":
                 raise ValueError("MINIO_SECRET_KEY must be changed from the default in production")
-            if not self.keycloak_audience.strip():
+            if self.auth_mode == "keycloak" and not self.keycloak_audience.strip():
                 raise ValueError(
                     "KEYCLOAK_AUDIENCE must be set in production. Without it the `aud` "
                     "claim is not checked, and a token issued to any other client in the "

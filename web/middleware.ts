@@ -29,6 +29,13 @@ export function middleware(request: NextRequest) {
     ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
   if (localDemo) return NextResponse.next();
 
+  // In invite-only deployments the submit page asks for the invite code itself and
+  // the API rejects a missing or invalid token, so there is no Keycloak login to
+  // redirect to. Every other protected route stays protected.
+  if (process.env.NEXT_PUBLIC_AUTH_MODE === "invite" && pathname.startsWith("/submit")) {
+    return NextResponse.next();
+  }
+
   const isProtected = PROTECTED.some((path) => pathname.startsWith(path));
   if (!isProtected) return NextResponse.next();
 

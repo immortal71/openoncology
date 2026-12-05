@@ -108,3 +108,38 @@ describe("api client — normalizeDrugRequests via listDrugRequests()", () => {
     expect(out.requests).toEqual([]);
   });
 });
+
+describe("api client — inviteLogin()", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("stores the issued token for later requests", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ access_token: "inv-tok" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.inviteLogin("some-invite-code-0001");
+
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain("/api/auth/invite");
+    expect(JSON.parse(opts.body as string)).toEqual({ code: "some-invite-code-0001" });
+    expect(sessionStorage.getItem("kc_token")).toBe("inv-tok");
+  });
+
+  it("reports a rejected code without storing anything", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, { ok: false, status: 401 })));
+
+    await expect(api.inviteLogin("wrong")).rejects.toThrow("not accepted");
+    expect(sessionStorage.getItem("kc_token")).toBeNull();
+  });
+
+  it("reports rate limiting", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, { ok: false, status: 429 })));
+
+    await expect(api.inviteLogin("x")).rejects.toThrow("Too many attempts");
+  });
+});
