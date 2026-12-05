@@ -157,6 +157,20 @@ The scientific owner should decide what the ranking run can persist for each can
   - A FASTQ or unannotated VCF submitted through the hosted site reaches a complete result
   - A failed worker job ends in a visible failure state on screen, API and PDF
 - **Progress 2026-12-05**: there is now an interim path for unannotated VCFs on a laptop worker, documented in `deploy/laptop/README.md`. With `VCF_ANNOTATOR=snpeff`, the worker runs SnpEff on canonical transcripts and rewrites ANN into the `GENE`/`HGVS_P`/`HGVS_C`/`SO` keys the parser reads. Multi-allelic records are split, with AD and AF cut down to each allele. The result records `annotation_source: snpeff:<db>:canonical`. Ingestion now also stores VAF and depth on each mutation; before this the parser computed them and the worker dropped them. FASTQ and BAM still need the Nextflow stack. Failed jobs are visible since #238.
+- **Verified locally 2026-12-05**: on the Windows laptop, SnpEff 5 with `GRCh38.p14`, `-canon` and Java 21 annotated a synthetic unannotated VCF.
+  - KRAS `12:25245351 C>A` came out as p.Gly12Cys and EGFR `7:55191822 T>G` as p.Leu858Arg.
+  - Run through the API in inline development mode, the upload reached `complete` and `candidates_available`. Both mutations matched OncoKB level 1, with VAF and depth stored, and the ranked drugs were adagrasib, sotorasib and divarasib.
+  - The first SnpEff call takes about 105 s to load the database.
+  - Not yet verified: the hosted queued setup with R2 and an external Redis.
+
+### OO-47: Only the first actionable mutation gets drug candidates
+- **Why**: The local end-to-end run for OO-41 submitted two level-1 variants, KRAS G12C and EGFR L858R. Only KRAS received candidates. `run_ai_analysis` repurposes against `targetable_mutations[0]`, and `Result.target_gene` holds one gene. That case is synthetic (KRAS and EGFR drivers rarely co-occur), but real tumours do carry two actionable alterations, for example EGFR with MET amplification, or BRAF V600E with a second targetable change. The second alteration's approved therapy is silently absent, and the report reads as complete.
+- **Files**: api/workers/ai_worker.py (step 4), api/ai/ranking.py (protected), api/models/result.py
+- **Acceptance**:
+  - Every actionable mutation contributes candidates, each attributed to the variant that justifies it (ties into the per-candidate justification decision under OO-37)
+  - Until then, the result states which actionable mutations were not ranked
+  - A benchmark case with two actionable alterations is added, sourced clinically and not from algorithm output
+- **Risk**: scientific
 - **Needs human decision**:
   - **Transcript rule.** The rule (first SnpEff effect on a canonical transcript) decides the protein change the evidence lookup sees. Check it against the hard-benchmark cases through OO-42 before unannotated submissions are trusted.
   - **OpenCRAVAT output does not match the parser.** `pipeline/modules/opencravat.nf` writes its VCF with OpenCRAVAT's own INFO names, not `GENE`/`HGVS_P`. As far as can be read from the code, a Nextflow run would therefore give every variant gene `UNKNOWN`. The module also ends its commands with `|| true`, which hides install and run failures. Nobody has run it end to end. Verify this before treating the Nextflow path as working.

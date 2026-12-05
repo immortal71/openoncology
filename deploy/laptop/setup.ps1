@@ -23,7 +23,7 @@ New-Item -ItemType Directory -Force $Root | Out-Null
 $jar = Join-Path $Root "snpEff\snpEff.jar"
 if (-not (Test-Path $jar)) {
     $zip = Join-Path $Root "snpEff_latest_core.zip"
-    Invoke-WebRequest "https://snpeff.blob.core.windows.net/versions/snpEff_latest_core.zip" -OutFile $zip
+    Invoke-WebRequest "https://snpeff-public.s3.amazonaws.com/versions/snpEff_latest_core.zip" -OutFile $zip
     Expand-Archive $zip -DestinationPath $Root -Force
     Remove-Item $zip
 }
