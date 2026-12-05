@@ -77,6 +77,7 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
   - A test fails if either file uses `latest`, or omits a tag and so inherits it
   - `values.yaml` may keep `latest`, since it is the base and is never deployed from alone
 - **Out of scope**: digest pinning for these two images, which is stricter again and belongs with OO-6's decision about how digests get refreshed
+- **Progress 2026-12-05**: staging pins `sha-770ce3f` for api and web, and that tag exists on GHCR (checked against the registry). Production could not be pinned because CI never ran on tag pushes, so `publish-images` could not emit a `v*` image; the only git tag, `V0.9`, has no image. `ci.yml` now triggers on `v*.*.*` tags, and a test keeps it so. **Remaining, a release decision for the maintainer**: push a `vX.Y.Z` tag on main, confirm the run publishes `ghcr.io/immortal71/openoncology/{api,web}:vX.Y.Z`, then set `api.image.tag` and `web.image.tag` in `values.production.yaml` and tighten `test_no_environment_pins_a_mutable_tag` to require a production tag. Staging's `sha-770ce3f` predates the December fixes; bumping it is a deploy decision.
 - **Risk**: low. Worth noting the first pin cannot be verified from this repository: whether the tag resolves is a property of the registry.
 
 ---

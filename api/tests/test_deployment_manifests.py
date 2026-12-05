@@ -803,6 +803,25 @@ def test_publishing_waits_for_the_gates():
     assert "test-backend" in needs, "images could publish without the backend gates"
 
 
+def test_a_release_tag_push_runs_the_publish_job():
+    """
+    publish-images emits a `v*` tag only when the run was started by a tag push.
+    CI triggered on branch pushes alone, so no release image could ever be
+    published and production had nothing immutable to pin (OO-19).
+    """
+    workflow = _workflow()
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    tags = (triggers.get("push") or {}).get("tags") or []
+    assert any(t.startswith("v") for t in tags), (
+        "CI does not run on v* tag pushes, so publish-images never emits a release tag"
+    )
+    meta = [
+        s for s in workflow["jobs"]["publish-images"]["steps"]
+        if "metadata-action" in s.get("uses", "")
+    ]
+    assert meta and "type=semver" in meta[0]["with"]["tags"]
+
+
 def test_publishing_has_package_write_permission():
     perms = _workflow()["jobs"]["publish-images"]["permissions"]
     assert perms.get("packages") == "write"
