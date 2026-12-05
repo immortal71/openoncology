@@ -879,6 +879,19 @@ def _pinned_tags(path: Path) -> dict:
     }
 
 
+def test_production_pins_a_release_tag():
+    """
+    Production inherited `latest` from the base until a release image existed.
+    It must name a `v*` tag, and api and web must come from the same release.
+    """
+    tags = _pinned_tags(_ENV_VALUES["production"])
+    for component, tag in tags.items():
+        assert tag and re.fullmatch(r"v\d+\.\d+\.\d+", tag), (
+            f"production pins {component} to {tag!r}, not a v* release tag"
+        )
+    assert len(set(tags.values())) == 1, f"api and web are on different releases: {tags}"
+
+
 def test_staging_pins_immutable_image_tags():
     """
     A `sha-` tag exists for every commit on main, so staging has no reason to
@@ -895,10 +908,8 @@ def test_staging_pins_immutable_image_tags():
 @pytest.mark.parametrize("env", sorted(_ENV_VALUES))
 def test_no_environment_pins_a_mutable_tag(env):
     """
-    Covers both directions: a file that pins must not pin something mutable.
-    Production currently sets no tag and so inherits `latest` from the base,
-    which is why this asserts on what is set rather than on what is absent.
-    Pinning production needs a `v*` release tag to exist first, and none does.
+    A file that pins must not pin something mutable. Absence is covered by
+    the per-environment tests above.
     """
     for component, tag in _pinned_tags(_ENV_VALUES[env]).items():
         if tag is None:

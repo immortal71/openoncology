@@ -6,9 +6,14 @@
 #          --namespace openoncology
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Images are pinned to a release tag, published by the `publish-images` job when
+# the matching git tag was pushed. A release tag is immutable; `latest` is not,
+# and a pod restart under it could change the running version (OO-19). Bump
+# both tags together, deliberately, to a v* tag that exists on GHCR.
 api:
   replicaCount: 3
   image:
+    tag: v0.1.0
     pullPolicy: Always
   autoscaling:
     minReplicas: 3
@@ -17,6 +22,7 @@ api:
 web:
   replicaCount: 3
   image:
+    tag: v0.1.0
     pullPolicy: Always
 
 workers:

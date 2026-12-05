@@ -67,19 +67,6 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 - **Still open**: the security-officer half. A file naming a code owner is not a person accepting the §164.308(a)(2) role. That is an appointment, and it stays at not-implemented until it is recorded somewhere a reviewer can check. Nothing an agent does can close it.
 - **Risk**: low to implement. Worth noting that assigning an owner in a file is not the same as a person accepting the role, and the checklist can only ever check the first.
 
-### OO-19: Pin the deployed image tags once images exist
-- **Why**: `values.yaml` uses `latest` for the api and web images. That is mutable: a pod restart can change the running version, and nothing records which code produced a given result. For software whose output is clinical evidence this is the same defect as the mutable pipeline container tags in OO-6, on the images that run the ranking. #151 added `publish-images`, which emits an immutable `sha-<short>` on every push to main and a `v*` tag on a git tag, so the tags to pin will exist after the first merge.
-- **Not done in #151 on purpose**: no image has been published yet, and pinning a tag that does not exist is worse than pinning a mutable one. It has to follow the first successful publish rather than accompany it.
-- **Files**: infra/helm/values.staging.yaml, infra/helm/values.production.yaml, api/tests/test_deployment_manifests.py
-- **Acceptance**:
-  - `values.staging.yaml` pins `api.image.tag` and `web.image.tag` to a `sha-` tag that exists in the registry
-  - `values.production.yaml` pins a `v*` tag
-  - A test fails if either file uses `latest`, or omits a tag and so inherits it
-  - `values.yaml` may keep `latest`, since it is the base and is never deployed from alone
-- **Out of scope**: digest pinning for these two images, which is stricter again and belongs with OO-6's decision about how digests get refreshed
-- **Progress 2026-12-05**: staging pins `sha-770ce3f` for api and web, and that tag exists on GHCR (checked against the registry). Production could not be pinned because CI never ran on tag pushes, so `publish-images` could not emit a `v*` image; the only git tag, `V0.9`, has no image. `ci.yml` now triggers on `v*.*.*` tags, and a test keeps it so. **Remaining, a release decision for the maintainer**: push a `vX.Y.Z` tag on main, confirm the run publishes `ghcr.io/immortal71/openoncology/{api,web}:vX.Y.Z`, then set `api.image.tag` and `web.image.tag` in `values.production.yaml` and tighten `test_no_environment_pins_a_mutable_tag` to require a production tag. Staging's `sha-770ce3f` predates the December fixes; bumping it is a deploy decision.
-- **Risk**: low. Worth noting the first pin cannot be verified from this repository: whether the tag resolves is a property of the registry.
-
 ---
 
 ## In progress
@@ -539,6 +526,13 @@ The scientific owner should decide what the ranking run can persist for each can
 ---
 
 ## Done
+
+### OO-19: Deployed image tags pinned
+- Staging pins `sha-770ce3f` for api and web; production pins release `v0.1.0`, the first `v*` tag, cut on main at `c2db775` on 2026-12-05. Workers and beat reuse the api image, so they follow it. Both tags were confirmed on GHCR before pinning.
+- CI had only run on branch pushes, so `publish-images` could never emit a `v*` image; it now also runs on `v*.*.*` tags.
+- `api/tests/test_deployment_manifests.py` requires a `v*` tag in production with api and web on the same release, a non-mutable tag in staging, and the tag-push trigger in CI.
+- Not done: digest pinning for these two images (stricter, as in OO-6). Staging's `sha-770ce3f` predates the December fixes; bumping it is a deploy decision.
+
 
 ### OO-6: Pipeline containers pinned by digest
 - Every `container` directive in `pipeline/modules/*.nf` is now `name@sha256:...`, with a `// <image>:<tag>, resolved 2026-12-05` note above it. GATK reads `params.gatk_container` from `nextflow.config`, declared beside `gatk_version`; conda specs are unchanged.
