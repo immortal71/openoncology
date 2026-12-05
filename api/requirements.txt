@@ -20,7 +20,7 @@ pytest==9.1.1
 pytest-asyncio==1.4.0
 PyYAML==6.0.4             # alert-rule and rendered-manifest validation tests
 aiosqlite==0.22.1          # async sqlite driver for the in-memory test DB (api/tests/conftest.py)
-stripe==15.6.1
+stripe==16.0.0
 resend==2.49.1            # >=2.x relaxes the requests==2.31.0 pin (CVE); same Emails.send API
 python-dotenv==1.2.4
 
