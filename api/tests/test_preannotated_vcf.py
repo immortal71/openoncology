@@ -6,6 +6,7 @@ a submission, which is only acceptable if it never turns a file it cannot read
 into an empty, clean-looking result and never goes unlabelled.
 """
 import gzip
+from pathlib import Path
 
 import pytest
 
@@ -43,7 +44,8 @@ def test_annotated_vcf_passes_through_unchanged(tmp_path, passthrough_on):
     src.write_text(ANNOTATED)
     out = gw._passthrough_preannotated_vcf(str(src), str(tmp_path))
     assert out.endswith("case.annotated.vcf")
-    assert open(out).read() == ANNOTATED
+    contents = Path(out).read_text()
+    assert contents == ANNOTATED
     assert [m["gene"] for m in gw._parse_and_annotate_vcf(out)] == ["KRAS"]
 
 
@@ -53,7 +55,8 @@ def test_gzipped_vcf_is_decompressed(tmp_path, passthrough_on):
         fh.write(ANNOTATED)
     out = gw._passthrough_preannotated_vcf(str(src), str(tmp_path))
     assert out.endswith("case.annotated.vcf")
-    assert open(out).read() == ANNOTATED
+    contents = Path(out).read_text()
+    assert contents == ANNOTATED
 
 
 def test_records_without_gene_annotation_are_refused(tmp_path, passthrough_on):
