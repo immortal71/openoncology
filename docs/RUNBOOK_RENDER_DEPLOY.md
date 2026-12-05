@@ -67,6 +67,46 @@ curl -s -X POST https://<api>.onrender.com/api/auth/invite \
 
 Then submit a synthetic annotated VCF from `samples/` through the site.
 
+## One invite code per reviewer
+
+Give each reviewer their own code, so their cases stay separate and one person
+can be revoked without affecting the others.
+
+1. Generate one code per reviewer on your own machine:
+
+   ```bash
+   openssl rand -base64 24
+   ```
+
+   That gives 32 characters, above the 16-character minimum. Keep a private note
+   of which code belongs to which reviewer, outside this repository.
+2. In Render → `openoncology-api` → Environment, set `INVITE_CODES` to the codes
+   joined with commas, with no spaces and no duplicates:
+   `<code-for-reviewer-a>,<code-for-reviewer-b>`. Save, and let the service
+   redeploy.
+3. Send each reviewer only their own code, over a private channel.
+
+To revoke a reviewer, delete their code from `INVITE_CODES` and save. The code
+stops logging in after the redeploy. A token issued before revocation keeps
+working until it expires (`INVITE_TOKEN_TTL_MINUTES`, 480 by default). To cut
+everyone off immediately, rotate `SECRET_KEY` as well, which invalidates every
+outstanding invite token.
+
+Results are isolated per code. Each code maps to its own identity, a hash of the
+code, and the status, results, PDF and dashboard routes only return submissions
+owned by the caller's identity. Another reviewer's submission id returns 404.
+`api/tests/test_invite_auth.py` checks this with real invite tokens. Two
+consequences follow:
+
+- Re-adding a revoked code restores that reviewer's earlier cases, because the
+  identity is derived from the code.
+- `INVITE_SHORT_CODE` signs in as the first code in `INVITE_CODES`. Anyone using
+  the short code shares that reviewer's cases, so give the first slot to a
+  maintainer rather than an outside reviewer.
+
+Never commit a real code to Git, paste one into an issue or PR, or put one in a
+Blueprint file.
+
 ## Full stack (paid)
 
 Use `deploy/render/full.yaml`. Create three S3-compatible buckets

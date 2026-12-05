@@ -262,3 +262,99 @@ def test_keycloak_mode_in_production_still_requires_audience():
             minio_secret_key="m" * 24,
             keycloak_audience="",
         )
+
+
+@pytest.fixture
+async def real_token_client(client, invite_mode):
+    from main import app
+
+    app.dependency_overrides.pop(auth.get_current_patient, None)
+    return client
+
+
+async def _login(client, code: str) -> dict:
+    res = await client.post("/api/auth/invite", json={"code": code})
+    assert res.status_code == 200
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+async def _seed_complete_submission(db_session, code: str) -> str:
+    from models.result import Result
+    from models.submission import Submission, SubmissionStatus
+
+    patient = (await db_session.execute(
+        select(Patient).where(Patient.keycloak_id == auth._invite_identity(code))
+    )).scalar_one()
+    submission = Submission(
+        patient_id=patient.id,
+        cancer_type="Lung adenocarcinoma",
+        status=SubmissionStatus.complete,
+    )
+    db_session.add(submission)
+    await db_session.flush()
+    db_session.add(Result(
+        submission_id=submission.id,
+        has_targetable_mutation=False,
+        summary_text="Synthetic isolation fixture.",
+        oncologist_reviewed=False,
+    ))
+    await db_session.commit()
+    return submission.id
+
+
+@pytest.mark.asyncio
+async def test_two_codes_resolve_to_different_token_subjects(real_token_client):
+    alpha = await _login(real_token_client, CODE)
+    bravo = await _login(real_token_client, OTHER)
+
+    alpha_me = (await real_token_client.get("/api/auth/me", headers=alpha)).json()
+    bravo_me = (await real_token_client.get("/api/auth/me", headers=bravo)).json()
+    assert alpha_me["id"] == auth._invite_identity(CODE)
+    assert bravo_me["id"] == auth._invite_identity(OTHER)
+    assert alpha_me["id"] != bravo_me["id"]
+
+
+@pytest.mark.asyncio
+async def test_codes_cannot_read_each_others_status_or_results(real_token_client, db_session):
+    alpha = await _login(real_token_client, CODE)
+    bravo = await _login(real_token_client, OTHER)
+    submission_id = await _seed_complete_submission(db_session, CODE)
+
+    own_status = await real_token_client.get(f"/api/submit/{submission_id}/status", headers=alpha)
+    own_results = await real_token_client.get(f"/api/results/{submission_id}", headers=alpha)
+    assert own_status.status_code == 200
+    assert own_results.status_code == 200
+    assert own_results.json()["submission_id"] == submission_id
+
+    for path in (
+        f"/api/submit/{submission_id}/status",
+        f"/api/results/{submission_id}",
+        f"/api/results/{submission_id}/patient-letter.pdf",
+        f"/api/results/{submission_id}/oncologist-report.pdf",
+    ):
+        res = await real_token_client.get(path, headers=bravo)
+        assert res.status_code == 404, path
+        assert "Synthetic isolation fixture" not in res.text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_lists_only_the_callers_submissions(real_token_client, db_session):
+    alpha = await _login(real_token_client, CODE)
+    bravo = await _login(real_token_client, OTHER)
+    alpha_id = await _seed_complete_submission(db_session, CODE)
+    bravo_id = await _seed_complete_submission(db_session, OTHER)
+
+    alpha_ids = {s["submission_id"] for s in
+                 (await real_token_client.get("/api/results/dashboard/all", headers=alpha)).json()}
+    bravo_ids = {s["submission_id"] for s in
+                 (await real_token_client.get("/api/results/dashboard/all", headers=bravo)).json()}
+    assert alpha_ids == {alpha_id}
+    assert bravo_ids == {bravo_id}
+
+
+@pytest.mark.asyncio
+async def test_revoked_code_cannot_log_in_again(real_token_client, monkeypatch):
+    await _login(real_token_client, OTHER)
+    monkeypatch.setattr(auth.settings, "invite_codes", CODE)
+    res = await real_token_client.post("/api/auth/invite", json={"code": OTHER})
+    assert res.status_code == 401
