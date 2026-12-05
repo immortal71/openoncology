@@ -95,6 +95,20 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 
 ## Needs human decision
 
+### OO-46: Withdrawn drugs (infigratinib and mobocertinib) can still rank as `fda_approved`
+- **Why**: `_LEVEL_TABLE` in `api/services/oncokb_evidence.py` maps infigratinib to `LEVEL_2` for `("FGFR2", "FUSION")`, `("FGFR3", "FUSION")` and `("FGFR1", "AMPLIFICATION")`, and LEVEL_1/2 become tier `fda_approved`. Its US approval was withdrawn. Worse, deleting curated entries does not remove a drug: `api/static/oncokb_actionable_variants_cache.txt` (the OncoKB dump) lists **Infigratinib** (FGFR2 fusions, cholangiocarcinoma) and **Mobocertinib** (EGFR exon 20 insertion, NSCLC) at `LEVEL_1`, and `ensure_oncokb_table_loaded` / `_bootstrap_oncokb_public_table` merge the dump under the curated table. So mobocertinib, which CLAUDE.md says must not be recommended and whose comment says "removed from all entries", re-enters through the dump.
+- **Proposed change** (agent edit blocked by the protected-path policy on 2026-12-05; apply with `OO_GUARD_OFF=1` in the primary checkout):
+  1. Delete the three curated infigratinib entries above.
+  2. After the `_LEVEL_TABLE` literal, add `_WITHDRAWN_DRUGS = frozenset({"mobocertinib", "infigratinib"})`, a case-insensitive substring check, a per-map filter and a per-table filter, and apply the table filter to `_LEVEL_TABLE` at import.
+  3. Return the filtered table from `_merge_level_tables`, which covers dump, cache and CIViC merges.
+  4. Filter the input and every return of `_apply_cancer_context_override`, which live OncoKB API results pass through.
+  5. Keep emptied keys rather than deleting them, so substring fallbacks in `_get_all_drugs_for_variant_internal` and `lookup_oncokb_level` match the same keys as today.
+  6. Outside the protected path: drop Infigratinib from `FGFR2` in `api/services/rnaseq.py` and from the narrative in `api/services/oncologist_report.py`.
+- **Acceptance**: a test that loads the dump cache and asserts neither drug appears for FGFR2 fusion, FGFR3 fusion, FGFR1 amplification or EGFR exon 20 insertion, including with a cancer type and through the live path with a stubbed API response containing them; `scripts/hard_benchmark_gate.py` still passes (P@3 ≥ 0.65, Hit@3 ≥ 0.90, zero FP).
+- **Benchmark impact to review**: `api/services/benchmark.py` case `FGF19_AMP_HCC` lists only Infigratinib as a known drug; `FGFR1_AMP_MBC_01` lists Infigratinib and Erdafitinib; five FGFR2-fusion cases list it alongside pemigatinib/futibatinib. Decide whether FGF19_AMP_HCC becomes `expect_empty` or is removed, and do not lower a threshold to compensate.
+- **Out of scope**: whether infigratinib should remain as an investigational (non-approved) candidate; that is a separate scientific decision.
+- **Risk: scientific.**
+
 ### Candidate-specific evidence snapshot for a clinical pilot
 
 The scientific owner should decide what the ranking run can persist for each candidate, including the exact matched variant, disease context, authority and evidence record, source version, indication and score provenance. Provider names and matched text alone cannot justify a retrospective explanation for the near-tie. Preserve missing attribution on historical results. Review any proposed ranking-path changes and validate resistance exclusions and rank stability separately.
