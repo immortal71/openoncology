@@ -8,7 +8,7 @@ process GATK_HAPLOTYPE {
     label "process_high"
     // Version comes from params.gatk_version, shared with the Mutect2 module.
     conda "bioconda::gatk4=${params.gatk_version} bioconda::samtools=1.19"
-    container "broadinstitute/gatk:${params.gatk_version}"
+    container "${params.gatk_container}"
 
     input:
     path bam

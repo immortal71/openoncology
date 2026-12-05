@@ -136,3 +136,75 @@ def test_container_processes_are_reachable_by_a_container_profile():
     assert using_containers, "expected at least one containerised process"
     text = (PIPELINE / "nextflow.config").read_text(encoding="utf-8")
     assert "docker.enabled" in text and "singularity.enabled" in text
+
+
+# ── Containers are pinned by digest ──────────────────────────────────────────
+
+DIGEST_REF = re.compile(r"^[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$")
+RESOLVED_NOTE = re.compile(r"//\s*(\S+:\S+?),\s*resolved\s+\d{4}-\d{2}-\d{2}")
+
+
+def _container_directives() -> list[tuple[str, str, str]]:
+    """(module, image reference, the comment block above it) for every container directive."""
+    found = []
+    for module in MODULES:
+        lines = module.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            match = re.match(r"""^\s*container\s+["']([^"']+)["']""", line)
+            if match:
+                j = i
+                while j > 0 and lines[j - 1].strip().startswith("//"):
+                    j -= 1
+                found.append((module.name, match.group(1), " ".join(lines[j:i])))
+    return found
+
+
+def _gatk_container_block() -> tuple[str, str]:
+    text = (PIPELINE / "nextflow.config").read_text(encoding="utf-8")
+    match = re.search(
+        r"^(.*)\n\s*gatk_container\s*=\s*['\"]([^'\"]+)['\"]", text, re.M
+    )
+    assert match, "nextflow.config declares no gatk_container"
+    return match.group(2), match.group(1)
+
+
+def test_every_container_is_pinned_by_digest():
+    """
+    A tag is mutable: the same tag six months apart can be a different image and
+    different calls, so it cannot answer which pipeline produced a call set.
+    """
+    directives = _container_directives()
+    assert directives
+    unpinned = []
+    for module, ref, _ in directives:
+        if ref == "${params.gatk_container}":
+            ref, _note = _gatk_container_block()
+        if not DIGEST_REF.match(ref):
+            unpinned.append(f"{module}: {ref}")
+    assert not unpinned, f"containers not pinned by sha256 digest: {unpinned}"
+
+
+def test_every_digest_records_the_tag_it_was_resolved_from():
+    missing = [
+        f"{module}: {ref}"
+        for module, ref, above in _container_directives()
+        if ref != "${params.gatk_container}" and not RESOLVED_NOTE.search(above)
+    ]
+    _, note = _gatk_container_block()
+    if not RESOLVED_NOTE.search(note):
+        missing.append("nextflow.config: gatk_container")
+    assert not missing, f"digest without a '// <image>:<tag>, resolved <date>' note: {missing}"
+
+
+def test_gatk_container_digest_was_resolved_from_the_declared_version():
+    """
+    The conda spec reads params.gatk_version and the container reads a digest.
+    Bumping one without the other would bring back two GATK releases in one run.
+    """
+    text = (PIPELINE / "nextflow.config").read_text(encoding="utf-8")
+    version = re.search(r"gatk_version\s*=\s*['\"]([^'\"]+)['\"]", text).group(1)
+    _, note = _gatk_container_block()
+    tag = RESOLVED_NOTE.search(note).group(1)
+    assert tag == f"broadinstitute/gatk:{version}", (
+        f"gatk_container was resolved from {tag}, gatk_version is {version}"
+    )

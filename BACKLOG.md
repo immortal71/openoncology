@@ -43,17 +43,6 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 - **Risk**: low
 -->
 
-### OO-6: Pin the pipeline's container images by digest
-- **Why**: `pipeline/modules/*.nf` pin containers by tag (`broadinstitute/gatk:4.5.0.0`, `etal/cnvkit:0.9.10`, `docker.io/szarate/manta:1.6.0`, two biocontainers). A tag is mutable. The variant-calling validation gate asks which pipeline produced a call set, and a tag cannot answer it: the same tag six months apart is a different image and possibly different calls. `nextflow.config` now declares `gatk_version` once, so the GATK pair can no longer diverge, but neither is pinned to an immutable reference.
-- **Files**: pipeline/nextflow.config, pipeline/modules/*.nf, api/tests/test_pipeline_config.py
-- **Acceptance**:
-  - Every `container` directive resolves to a `name@sha256:...` reference
-  - Digests are recorded with the date and the tag they resolved from, so a later bump is auditable
-  - A test asserts no `container` directive uses a bare tag
-  - The conda specs stay pinned to the same tool versions the digests correspond to
-- **Out of scope**: the conda-only modules, which pin exact versions already; choosing different tool versions
-- **Risk**: low
-
 ### OO-12: There is no backup of patient data, and the compliance checklist said there was
 - **Why**: Nothing in this repository backs up the application database or object storage. No `archive_mode`, `archive_command` or `wal_level`; no MinIO versioning; no `pg_dump`, pgBackRest, wal-g or Velero anywhere. The Bitnami `postgresql` sub-chart has persistence, and persistence is not backup: a deleted PVC, a bad migration or a ransomware event loses every submission, mutation and result permanently, with no recovery path. `HIPAA_COMPLIANCE.md` carried ✅ against §164.308 contingency planning, citing "PostgreSQL WAL + MinIO versioning (see `infra/helm/postgres.yaml`)", and that file is Keycloak's database rather than the application's. The claim has been corrected; the gap it was covering is this entry.
 - **Files**: infra/helm/values.yaml, infra/helm/values.production.yaml, infra/helm/templates/, docs/HIPAA_COMPLIANCE.md, docs/SETUP.md
@@ -549,6 +538,13 @@ The scientific owner should decide what the ranking run can persist for each can
 ---
 
 ## Done
+
+### OO-6: Pipeline containers pinned by digest
+- Every `container` directive in `pipeline/modules/*.nf` is now `name@sha256:...`, with a `// <image>:<tag>, resolved 2026-12-05` note above it. GATK reads `params.gatk_container` from `nextflow.config`, declared beside `gatk_version`; conda specs are unchanged.
+- Digests were read from the Docker Hub and Quay registry APIs. Two tags in the modules did not exist: `szarate/manta:1.6.0` (the published tag is `v1.6.0`) and `quay.io/biocontainers/subread:2.0.6--h6fdf29a_0` (never published; pinned the earliest real 2.0.6 build, `he4a0461_0`). Under the docker or singularity profile, Manta and featureCounts could not have pulled an image.
+- `api/tests/test_pipeline_config.py` fails on a bare tag, on a digest without its resolved-from note, and on a GATK digest whose note disagrees with `gatk_version`. Full API suite: 1501 passed, 3 skipped, 2 expected failures.
+- Not verified: nothing was pulled or run under Nextflow here (no Docker on this machine).
+
 
 - Extended the Results serializer and API schema with per-variant VAF, depth, ClinVar ID and COSMIC ID. The workspace shows available measurements and the selected-candidate PDF carries matched-variant values. Verified 85 frontend unit tests, 16 production-browser tests and extracted three PDFs. The multipart upload and polling rehearsal used simulated API responses. The authenticated Python route tests were added but could not start here because Windows Application Control blocked SQLAlchemy's native extension. The real archived-file worker run remains outstanding.
 - The [phase 3 protocol](reports/design-discovery/workspace/phase-3-retrospective-pilot.md) and [scoring sheet](reports/design-discovery/workspace/phase-3-pilot-scoring.md) are ready for site review. Phase 1 still has zero of three observed first-time reader sessions; phase 3 has no enrolled cases or clinician observations.
