@@ -189,3 +189,61 @@ def test_free_blueprint_data_stores_are_private(free):
 def test_free_blueprint_origins_are_only_the_public_site(free):
     origins = yaml.safe_load(_free_env(free)["CORS_ALLOW_ORIGINS"]["value"])
     assert origins and all(o.startswith("https://") for o in origins)
+
+
+DURABLE_BEGIN = "# --- durable-free-variant: begin ---"
+DURABLE_END = "# --- durable-free-variant: end ---"
+
+
+def _durable_variant_env() -> dict[str, dict]:
+    """The commented durable variant, uncommented and parsed as the envVars it would become."""
+    text = FREE_BLUEPRINT.read_text()
+    block = text[text.index(DURABLE_BEGIN) + len(DURABLE_BEGIN):text.index(DURABLE_END)]
+    entries = [line[1:] for line in block.splitlines() if line.startswith("#      ")]
+    parsed = yaml.safe_load("\n".join(entries))
+    return {e["key"]: e for e in parsed}
+
+
+def test_durable_variant_stays_commented_so_the_default_is_unchanged(free):
+    assert _free_env(free)["STORAGE_BACKEND"]["value"] == "local"
+    assert "fromDatabase" in _free_env(free)["DATABASE_URL"]
+
+
+def test_durable_variant_uses_real_setting_names():
+    fields = {name.upper() for name in Settings.model_fields}
+    assert set(_durable_variant_env()) <= fields
+
+
+def test_durable_variant_points_at_secure_s3():
+    env = _durable_variant_env()
+    assert env["STORAGE_BACKEND"]["value"] == "s3"
+    assert env["MINIO_SECURE"]["value"] == "true"
+
+
+def test_durable_variant_secrets_are_entered_in_the_dashboard():
+    env = _durable_variant_env()
+    for key in ("MINIO_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "DATABASE_URL"):
+        assert env[key].get("sync") is False, key
+        assert "value" not in env[key], f"{key} is committed as a literal"
+
+
+def test_durable_variant_adds_no_paid_resource():
+    text = FREE_BLUEPRINT.read_text()
+    plans = re.findall(r"plan:\s*(\S+)", text)
+    assert plans and set(plans) == {"free"}
+
+
+def test_documented_external_postgres_url_reaches_asyncpg_with_ssl():
+    url = "postgresql://u:p@ep-x.ap-southeast-1.aws.neon.tech:5432/d?ssl=require"
+    rendered = Settings(_env_file=None, environment="test", database_url=url).database_url
+    assert rendered == "postgresql+asyncpg://u:p@ep-x.ap-southeast-1.aws.neon.tech:5432/d?ssl=require"
+
+
+def test_runbook_documents_the_durable_variant():
+    runbook = (REPO_ROOT / "docs" / "RUNBOOK_RENDER_DEPLOY.md").read_text(encoding="utf-8")
+    section = runbook[runbook.index("## Durable storage and database (free)"):]
+    for key in _durable_variant_env():
+        if not key.startswith("BUCKET_"):
+            assert f"`{key}`" in section, key
+    assert "?ssl=require" in section
+    assert "sslmode" in section
