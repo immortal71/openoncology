@@ -16,6 +16,18 @@ The invite-only Render API is live at `https://openoncology-api.onrender.com`; `
 
 [PR #231](https://github.com/immortal71/openoncology/pull/231) narrowed invite intake to one `.vcf` under 10 MB and corrected the public form's FASTQ/BAM and encryption claims. It merged into `main` on December 5. The merged commit `63fcac4` deployed successfully to Render, `/ready` reported database and Redis healthy, and the production submit page showed "Pre-annotated VCF · Max 10 MB" and the temporary-storage notice. TypeScript, ESLint, Ruff and the CI backend/frontend suites passed; the frontend npm audit still failed on pre-existing dependency advisories. A new synthetic VCF upload has not yet been repeated after this deployment. Keep OO-41 and OO-12 open for the clinical and operational work.
 
+Track A landed on December 5 as merge `4c33a73`, and Render deployed it with migration 0019. What merged:
+
+- A2, [#234](https://github.com/immortal71/openoncology/pull/234): one invite code per reviewer, with tests showing results are isolated per code.
+- A3, [#235](https://github.com/immortal71/openoncology/pull/235): documentation for durable free storage and database.
+- A4, [#238](https://github.com/immortal71/openoncology/pull/238): crashed jobs end visibly failed with a safe reason, the stale sweeper works again, and a submission with no mutations completes.
+- A5, [#237](https://github.com/immortal71/openoncology/pull/237): VAF, depth, ClinVar and COSMIC reach the reports and the variant drawer.
+- Track B proposals, [#236](https://github.com/immortal71/openoncology/pull/236).
+
+A provider `?sslmode=require` database URL now works pasted as-is: the API gets asyncpg's `ssl`, and the workers get libpq's `sslmode`. The live smoke test with a real invite code has not been run yet. It should check four cases: a synthetic VCF completes, an unannotated VCF fails visibly, an empty VCF completes as no mutations, and a second code cannot read the first code's case.
+
+The full handoff, covering accuracy status, backend alternatives and goals, is in `reports/session-handoff-2026-12-05.md` in the main checkout. That file is not committed.
+
 ### Atlas and Results review plan
 
 1. **Reviewer walkthrough.** Product owner and frontend engineer check the production Atlas entry, bookmarked walkthrough, candidate selection and candidate PDF on desktop and mobile. Recruit three people unfamiliar with the product. From the homepage, ask them to open the example, identify the matched variant and candidate, explain what the near-tie establishes, find the source limitation and export the selected drug. Record raw answers, elapsed time and PDF identity. Proposed target is three independent completions within 90 seconds with no score misinterpretation. Browser automation covers navigation and styling. Human comprehension remains to be tested.

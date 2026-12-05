@@ -178,23 +178,21 @@ The app reads one variable, `DATABASE_URL`. A plain `postgres://` or
 (`_use_asyncpg_driver` in `api/config.py`), and `api/start_render.sh` runs
 `alembic upgrade head` with the same URL before starting the server.
 
-**The provider's copied URL does not work as-is.** Both providers hand out URLs
-ending in `?sslmode=require`, and Neon adds `&channel_binding=require`. asyncpg
-does not accept libpq's `sslmode` or `channel_binding`; with either in the URL
-every connection fails with
-`TypeError: connect() got an unexpected keyword argument 'sslmode'`. Replace
-the whole query string with `?ssl=require`, which asyncpg does accept:
+**Paste the provider's URL as-is.** Both providers hand out URLs ending in
+`?sslmode=require`, and Neon adds `&channel_binding=require`:
 
 ```text
-# copied from the provider
 postgresql://user:password@host:5432/dbname?sslmode=require&channel_binding=require
-# what goes into DATABASE_URL
-postgresql://user:password@host:5432/dbname?ssl=require
 ```
 
-`ssl=require` encrypts the connection without verifying the server certificate,
-the same guarantee as libpq's `sslmode=require`. Enter the URL in the Render
-dashboard as a `sync: false` value; never commit it.
+asyncpg, which the API uses, rejects libpq's `sslmode` and `channel_binding`,
+so `api/config.py` rewrites `sslmode` to asyncpg's `ssl` with the same mode and
+drops `channel_binding`. The Celery workers use psycopg2, which goes through
+libpq and rejects `ssl`, so `sync_database_url` turns it back into `sslmode`
+for them. Do not hand-edit the query to `?ssl=require`: the API would start,
+but every worker job would fail to connect. `sslmode=require` encrypts the
+connection without verifying the server certificate. Enter the URL in the
+Render dashboard as a `sync: false` value; never commit it.
 
 **Neon.** Create the project in AWS Singapore, next to the Render service. Use
 the **direct** connection string, not the one with `-pooler` in the host: the

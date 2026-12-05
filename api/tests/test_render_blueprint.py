@@ -234,7 +234,7 @@ def test_durable_variant_adds_no_paid_resource():
 
 
 def test_documented_external_postgres_url_reaches_asyncpg_with_ssl():
-    url = "postgresql://u:p@ep-x.ap-southeast-1.aws.neon.tech:5432/d?ssl=require"
+    url = "postgresql://u:p@ep-x.ap-southeast-1.aws.neon.tech:5432/d?sslmode=require&channel_binding=require"
     rendered = Settings(_env_file=None, environment="test", database_url=url).database_url
     assert rendered == "postgresql+asyncpg://u:p@ep-x.ap-southeast-1.aws.neon.tech:5432/d?ssl=require"
 
@@ -245,5 +245,5 @@ def test_runbook_documents_the_durable_variant():
     for key in _durable_variant_env():
         if not key.startswith("BUCKET_"):
             assert f"`{key}`" in section, key
-    assert "?ssl=require" in section
-    assert "sslmode" in section
+    assert "sslmode=require" in section
+    assert "sync_database_url" in section

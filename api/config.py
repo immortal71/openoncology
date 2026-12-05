@@ -1,4 +1,5 @@
 import re
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +22,46 @@ _RELAXED_ENVIRONMENTS = {"development", "test"}
 def is_hardened(environment: str) -> bool:
     """True for any environment that is not explicitly a local or CI one."""
     return (environment or "").strip().lower() not in _RELAXED_ENVIRONMENTS
+
+
+def _libpq_query_to_asyncpg(url: str) -> str:
+    """
+    Neon and Supabase hand out URLs ending in `?sslmode=require`, and Neon adds
+    `&channel_binding=require`. asyncpg rejects both as unknown keyword
+    arguments, so every connection fails. asyncpg's `ssl` takes the same mode
+    names as libpq's `sslmode`, so the mode carries over unchanged. Channel
+    binding has no asyncpg equivalent and is dropped.
+    """
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            query.append(("ssl", value))
+        elif key != "channel_binding":
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query, quote_via=quote)))
+
+
+def sync_database_url(url: str) -> str:
+    """
+    The URL the Celery workers' synchronous engine uses. psycopg2 goes through
+    libpq, which rejects asyncpg's `ssl` parameter, so it goes back to `sslmode`.
+    """
+    if url.startswith("postgresql+asyncpg://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql+asyncpg://"):]
+        parts = urlsplit(url)
+        if parts.query:
+            query = [
+                ("sslmode" if key == "ssl" else key, value)
+                for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            ]
+            url = urlunsplit(parts._replace(query=urlencode(query, quote_via=quote)))
+        return url
+    if url.startswith("sqlite+aiosqlite:"):
+        return "sqlite:" + url[len("sqlite+aiosqlite:"):]
+    return url
 
 
 class Settings(BaseSettings):
@@ -200,7 +241,10 @@ class Settings(BaseSettings):
         # SQLAlchemy would pick the sync psycopg2 driver for them. The API is async.
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
-                return "postgresql+asyncpg://" + v[len(prefix):]
+                v = "postgresql+asyncpg://" + v[len(prefix):]
+                break
+        if v.startswith("postgresql+asyncpg://"):
+            v = _libpq_query_to_asyncpg(v)
         return v
 
     @field_validator("secret_key")
