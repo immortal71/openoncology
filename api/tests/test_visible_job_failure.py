@@ -226,6 +226,34 @@ def test_an_ai_attempt_with_a_retry_to_come_stays_awaiting_ai(session_factory, m
     assert _row(session_factory).status == SubmissionStatus.awaiting_ai
 
 
+def test_a_submission_with_no_mutations_completes_instead_of_waiting(session_factory, monkeypatch):
+    from models.result import Result
+
+    with session_factory() as db:
+        db.get(Submission, "sub-1").status = SubmissionStatus.awaiting_ai
+    notified = []
+    monkeypatch.setattr(ai_worker, "_notify_results_ready", lambda *a: notified.append(a))
+
+    for _ in range(2):
+        _task_body(ai_worker.run_ai_analysis)(
+            _fake_task(retries=0),
+            submission_id="sub-1",
+            patient_id="pt-1",
+            vcf_s3_key="s3/annotated.vcf",
+            cancer_type="Lung Adenocarcinoma",
+        )
+
+    row = _row(session_factory)
+    assert row.status == SubmissionStatus.complete
+    assert row.completed_at is not None
+    assert row.failure_reason is None
+    with session_factory() as db:
+        results = db.query(Result).filter(Result.submission_id == "sub-1").all()
+    assert len(results) == 1
+    assert results[0].has_targetable_mutation is False
+    assert notified == [("sub-1", "pt-1"), ("sub-1", "pt-1")]
+
+
 # ── The helper itself ────────────────────────────────────────────────────────
 
 def test_marking_never_raises_when_the_database_is_unavailable(monkeypatch):

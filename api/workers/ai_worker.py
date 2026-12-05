@@ -75,7 +75,27 @@ def run_ai_analysis(
             ).scalars().all()
 
             if not mutations:
+                # A clean sample with nothing to rank is a finished analysis,
+                # not a stuck one. Left in awaiting_ai, the stale sweeper would
+                # later report it to the patient as timed out.
                 logger.warning(f"[ai] No mutations found for {submission_id}")
+                existing = db.execute(
+                    select(Result).where(Result.submission_id == submission_id)
+                ).scalar_one_or_none()
+                if existing is None:
+                    db.add(Result(
+                        submission_id=submission_id,
+                        has_targetable_mutation=False,
+                        summary_text="No somatic mutations were detected in the submitted file.",
+                        algorithm_version=_capture_algorithm_version(),
+                    ))
+                submission = db.get(Submission, submission_id)
+                submission.status = SubmissionStatus.complete
+                from datetime import datetime, UTC
+                submission.completed_at = datetime.now(UTC).replace(tzinfo=None)
+                db.commit()
+                logger.info(f"[ai] Analysis complete for {submission_id}: no mutations detected")
+                _notify_results_ready(submission_id, patient_id)
                 return
 
             # Step 1: AlphaMissense classification
@@ -474,6 +494,10 @@ def run_ai_analysis(
     # stored and the submission is complete, so a failed email must not rerun
     # the analysis or mark readable results as failed. In inline mode the
     # notify task runs inside this call and its failure surfaces here.
+    _notify_results_ready(submission_id, patient_id)
+
+
+def _notify_results_ready(submission_id: str, patient_id: str) -> None:
     from workers.notify_worker import notify_results_ready
     try:
         notify_results_ready.apply_async(
