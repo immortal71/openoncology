@@ -25,6 +25,7 @@ from workers._failure import (
     mark_submission_failed,
 )
 from config import settings
+from services import snpeff_annotation
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,8 @@ def run_genomic_pipeline(
                         oncokb_level=OncoKBLevel.unknown,
                         clinvar_id=m.get("clinvar_id"),
                         cosmic_id=m.get("cosmic_id"),
+                        vaf=m.get("vaf"),
+                        depth=m.get("depth"),
                     )
                     db.add(mutation)
 
@@ -142,6 +145,10 @@ def run_genomic_pipeline(
                     if _use_preannotated_passthrough(dna_local):
                         qc_dict["warnings"] = [PREANNOTATED_NOTICE, *qc_dict.get("warnings", [])]
                         qc_dict["annotation_source"] = "submitted_vcf_not_reannotated"
+                    elif _use_local_annotator(dna_local):
+                        qc_dict["annotation_source"] = snpeff_annotation.annotation_source(
+                            settings.snpeff_database
+                        )
                     submission.sample_qc = qc_dict
                 elif _use_preannotated_passthrough(dna_local):
                     submission.sample_qc = {
@@ -250,6 +257,17 @@ def _run_nextflow_pipeline(
     if _use_preannotated_passthrough(dna_file):
         return _passthrough_preannotated_vcf(dna_file, workdir)
 
+    if _use_local_annotator(dna_file):
+        return snpeff_annotation.annotate_vcf(
+            dna_file,
+            workdir,
+            java=settings.snpeff_java,
+            memory=settings.snpeff_memory,
+            jar=settings.snpeff_jar,
+            database=settings.snpeff_database,
+            timeout_seconds=settings.snpeff_timeout_seconds,
+        )
+
     if (
         settings.environment == "development"
         and shutil.which("nextflow") is None
@@ -309,8 +327,30 @@ PREANNOTATED_NOTICE = (
 )
 
 
+def _is_vcf(dna_file: str) -> bool:
+    return dna_file.lower().endswith((".vcf", ".vcf.gz"))
+
+
 def _use_preannotated_passthrough(dna_file: str) -> bool:
-    return settings.allow_preannotated_vcf and dna_file.lower().endswith((".vcf", ".vcf.gz"))
+    """Use the submitted annotation as-is.
+
+    With a local annotator configured, only a VCF that already carries GENE is
+    passed through; an unannotated one goes to the annotator instead of being
+    refused.
+    """
+    if not (settings.allow_preannotated_vcf and _is_vcf(dna_file)):
+        return False
+    if settings.vcf_annotator:
+        return snpeff_annotation.vcf_has_gene_annotation(dna_file)
+    return True
+
+
+def _use_local_annotator(dna_file: str) -> bool:
+    return (
+        settings.vcf_annotator == "snpeff"
+        and _is_vcf(dna_file)
+        and not _use_preannotated_passthrough(dna_file)
+    )
 
 
 def _passthrough_preannotated_vcf(dna_file: str, workdir: str) -> str:

@@ -97,6 +97,21 @@ class Settings(BaseSettings):
     # then rests on the submitter's annotation, so every such result is stamped.
     allow_preannotated_vcf: bool = False
 
+    # Annotate an unannotated VCF on the worker itself. "" keeps the Nextflow
+    # pipeline; "snpeff" runs SnpEff against a local GRCh38 database, which fits
+    # on a laptop worker where the full Nextflow and OpenCRAVAT stack does not.
+    vcf_annotator: str = ""
+    snpeff_jar: str = ""
+    snpeff_database: str = "GRCh38.p14"
+    snpeff_java: str = "java"
+    snpeff_memory: str = "4g"
+    snpeff_timeout_seconds: int = 1800
+
+    # Accept only a single .vcf at intake, whatever the execution mode. A queued
+    # deployment whose workers cannot align reads sets this, so a FASTQ upload is
+    # refused at the door instead of failing an hour later on the worker.
+    intake_vcf_only: bool = False
+
     # Database
     database_url: str = "sqlite+aiosqlite:///./openoncology_dev.db"
     bootstrap_schema_in_dev: bool = True
@@ -268,6 +283,10 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_MODE must be 'keycloak' or 'invite'")
         if self.storage_backend not in {"s3", "local"}:
             raise ValueError("STORAGE_BACKEND must be 's3' or 'local'")
+        if self.vcf_annotator not in {"", "snpeff"}:
+            raise ValueError("VCF_ANNOTATOR must be empty or 'snpeff'")
+        if self.vcf_annotator == "snpeff" and not self.snpeff_jar:
+            raise ValueError("VCF_ANNOTATOR=snpeff requires SNPEFF_JAR, the path to snpEff.jar")
         if self.auth_mode == "invite":
             codes = self.invite_code_list
             if not codes:

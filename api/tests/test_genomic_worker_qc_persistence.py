@@ -254,3 +254,13 @@ class TestIndeterminateInputWithholdsRanking:
         assert submission.sample_qc["qc_verdict"] == "INDETERMINATE"
         assert submission.status == SubmissionStatus.failed
         assert submission.ai_job_id is None
+
+
+def test_vaf_and_depth_reach_the_mutation_rows(run_pipeline, db_sessionmaker, tmp_path):
+    from models.mutation import Mutation
+
+    run_pipeline(_clean_vcf(tmp_path))
+    with db_sessionmaker() as db:
+        rows = db.query(Mutation).filter(Mutation.submission_id == "sub-1").all()
+    assert rows
+    assert {(m.vaf, m.depth) for m in rows} == {(0.5, 200)}

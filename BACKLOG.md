@@ -156,6 +156,10 @@ The scientific owner should decide what the ranking run can persist for each can
 - **Acceptance**:
   - A FASTQ or unannotated VCF submitted through the hosted site reaches a complete result
   - A failed worker job ends in a visible failure state on screen, API and PDF
+- **Progress 2026-12-05**: there is now an interim path for unannotated VCFs on a laptop worker, documented in `deploy/laptop/README.md`. With `VCF_ANNOTATOR=snpeff`, the worker runs SnpEff on canonical transcripts and rewrites ANN into the `GENE`/`HGVS_P`/`HGVS_C`/`SO` keys the parser reads. Multi-allelic records are split, with AD and AF cut down to each allele. The result records `annotation_source: snpeff:<db>:canonical`. Ingestion now also stores VAF and depth on each mutation; before this the parser computed them and the worker dropped them. FASTQ and BAM still need the Nextflow stack. Failed jobs are visible since #238.
+- **Needs human decision**:
+  - **Transcript rule.** The rule (first SnpEff effect on a canonical transcript) decides the protein change the evidence lookup sees. Check it against the hard-benchmark cases through OO-42 before unannotated submissions are trusted.
+  - **OpenCRAVAT output does not match the parser.** `pipeline/modules/opencravat.nf` writes its VCF with OpenCRAVAT's own INFO names, not `GENE`/`HGVS_P`. As far as can be read from the code, a Nextflow run would therefore give every variant gene `UNKNOWN`. The module also ends its commands with `|| true`, which hides install and run failures. Nobody has run it end to end. Verify this before treating the Nextflow path as working.
 - **Risk**: scientific
 
 ### OO-37: Expose sequencing evidence and the justifying variant in the results API

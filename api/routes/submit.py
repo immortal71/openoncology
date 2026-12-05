@@ -45,12 +45,13 @@ def _is_fastq_name(name: str | None) -> bool:
 
 
 def _free_intake_error(dna_file: UploadFile, dna_file_r2: UploadFile | None) -> str | None:
-    if not (settings.celery_inline and settings.allow_preannotated_vcf):
+    if not (settings.intake_vcf_only or (settings.celery_inline and settings.allow_preannotated_vcf)):
         return None
     if not (dna_file.filename or "").lower().endswith(".vcf") or (
         dna_file_r2 is not None and dna_file_r2.filename
     ):
-        return "This evaluation accepts one pre-annotated .vcf file only. FASTQ and BAM analysis is unavailable."
+        kind = "pre-annotated .vcf" if settings.celery_inline else ".vcf"
+        return f"This evaluation accepts one {kind} file only. FASTQ and BAM analysis is unavailable."
     if dna_file.size is not None and dna_file.size > FREE_VCF_MAX_BYTES:
         return "VCF file must be under 10MB for this evaluation."
     return None
