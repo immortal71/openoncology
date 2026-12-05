@@ -10,6 +10,14 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 
 ## Ready
 
+### December 5 backend release verification
+
+PRs [#234](https://github.com/immortal71/openoncology/pull/234) through [#238](https://github.com/immortal71/openoncology/pull/238) merged as `4c33a73`: reviewer-specific invite identity tests, durable-storage configuration guidance, failed-job visibility, nullable mutation evidence fields in reports, and the Track B scientific proposals. The six-digit invite change in [#233](https://github.com/immortal71/openoncology/pull/233) is also in `main`.
+
+Render's `openoncology-api` service was manually deployed from `4c33a73` on December 5. The deploy log records Alembic upgrade `0018 -> 0019` for submission failure reasons and a successful live health gate. A fresh `/ready` response reported `database: true` and `redis: true`, and the live OpenAPI schema includes `failure_reason` in `SubmissionStatusOut`. This verifies startup, dependencies, and that the new API release is serving traffic, not the failed-job or report behavior end to end. Repeat a synthetic VCF submission and a deliberately failed job through the hosted frontend before inviting reviewers. The frontend npm audit still reports existing dependency vulnerabilities.
+
+The hosted service remains research-only: pre-annotated VCF intake, temporary local uploads, and free-tier data retention do not support identifiable patient records or treatment decisions. OO-41, OO-12, benchmark validity, clinical review, and a durable deployment remain open.
+
 ### December 5 hosted research pilot handoff
 
 The invite-only Render API is live at `https://openoncology-api.onrender.com`; `/ready` reported database and Redis healthy on December 5. The live `oncopurpose.com/submit` page displayed the invite field. The previous agent's handoff reports one completed synthetic VCF submission, but this session did not repeat a full upload. The free deployment accepts pre-annotated VCFs and uses temporary local upload storage; it is not a treatment-decision or identifiable-patient-data service.
