@@ -30,6 +30,7 @@ ALLOWED_DNA_TYPES = {
 ALLOWED_BIOPSY_EXT = {"pdf", "jpg", "jpeg", "png", "txt", "doc", "docx", "rtf", "xml", "json"}
 ALLOWED_DNA_EXT = {"vcf", "fastq", "fq", "bam", "gz", "txt", "csv", "tsv", "xml", "json"}
 MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024  # 500 MB
+FREE_VCF_MAX_BYTES = 10 * 1024 * 1024
 
 _FASTQ_SUFFIXES = (".fastq", ".fq", ".fastq.gz", ".fq.gz")
 
@@ -39,6 +40,18 @@ def _is_fastq_name(name: str | None) -> bool:
     about the same file at different ends of the system, so they agree on the
     suffix list deliberately."""
     return (name or "").lower().endswith(_FASTQ_SUFFIXES)
+
+
+def _free_intake_error(dna_file: UploadFile, dna_file_r2: UploadFile | None) -> str | None:
+    if not (settings.celery_inline and settings.allow_preannotated_vcf):
+        return None
+    if not (dna_file.filename or "").lower().endswith(".vcf") or (
+        dna_file_r2 is not None and dna_file_r2.filename
+    ):
+        return "This evaluation accepts one pre-annotated .vcf file only. FASTQ and BAM analysis is unavailable."
+    if dna_file.size is not None and dna_file.size > FREE_VCF_MAX_BYTES:
+        return "VCF file must be under 10MB for this evaluation."
+    return None
 
 
 @router.post("/", status_code=status.HTTP_202_ACCEPTED, response_model=SubmissionResponse)
@@ -84,6 +97,10 @@ async def submit_sample(
         raise validation_error(request, f"Biopsy file type '{biopsy_file.content_type}' not supported.")
     if not dna_ok:
         raise validation_error(request, f"DNA file type '{dna_file.content_type}' not supported.")
+
+    free_intake_error = _free_intake_error(dna_file, dna_file_r2)
+    if free_intake_error:
+        raise validation_error(request, free_intake_error)
 
     # A mate 2 is only meaningful for FASTQ, and sending one alongside a VCF or a
     # BAM means the caller has misunderstood what they are uploading. Rejecting

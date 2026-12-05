@@ -25,10 +25,10 @@ const schema = z.object({
     }, "Biopsy file must be PDF, image, text, document, or XML/JSON"),
   dna_file: z
     .instanceof(File)
-    .refine((f) => f.size <= 500 * 1024 * 1024, "DNA file must be under 500MB")
+    .refine((f) => f.size <= (INVITE_MODE ? 10 : 500) * 1024 * 1024, INVITE_MODE ? "VCF file must be under 10MB" : "DNA file must be under 500MB")
     .refine((f) => {
-      return /\.(vcf(\.gz)?|fastq(\.gz)?|fq(\.gz)?|bam)$/i.test(f.name);
-    }, "DNA file must be VCF, FASTQ, or BAM"),
+      return INVITE_MODE ? /\.vcf$/i.test(f.name) : /\.(vcf(\.gz)?|fastq(\.gz)?|fq(\.gz)?|bam)$/i.test(f.name);
+    }, INVITE_MODE ? "Use a pre-annotated .vcf file" : "DNA file must be VCF, FASTQ, or BAM"),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -133,8 +133,9 @@ export default function SubmitPage() {
             <CheckCircle className="mx-auto mb-4 text-[#4F7D5A]" size={48} aria-hidden="true" />
             <h2 className={`text-[22px] font-semibold ${ink}`}>Sample submitted.</h2>
             <p className={`mt-2 text-[14px] leading-[21px] ${muted}`}>
-              Initial mutation check and repurposed-drug triage usually appear in minutes for VCF/document uploads. Full deep analysis (especially raw FASTQ/BAM pipelines) can take several
-              hours, depending on file size and compute queue.
+              {INVITE_MODE
+                ? "Track the research result below. This service uses the annotations already in your VCF; it does not re-annotate variants."
+                : "Initial mutation check and repurposed-drug triage usually appear in minutes for VCF/document uploads. Full deep analysis can take several hours, depending on file size and compute queue."}
             </p>
             <p className={`mt-5 rounded-[8px] border ${line} bg-[#FAF9F7] p-3 font-mono text-[12.5px] ${muted}`}>Submission ID: {submissionId}</p>
             <Link href={`/submit/analysis?id=${submissionId}`} className={`${primaryBtn} mt-5`}>
@@ -171,18 +172,19 @@ export default function SubmitPage() {
 
             <fieldset className="min-w-0"><legend className="mb-2 text-sm font-medium">Required case files</legend><div className="overflow-hidden divide-y divide-neutral-200 rounded-xl border border-neutral-200">
               <Dropzone label="Biopsy report" limit="Max 50 MB" hint="PDF · JPG · TXT · DOC" icon={FileText} file={biopsyFile} accept=".pdf,.jpg,.jpeg,.png,.txt,.doc,.docx,.rtf,.xml,.json" onFile={(f) => setValue("biopsy_file", f, { shouldValidate: true })} error={errors.biopsy_file?.message as string} accessibleName="Biopsy report file" />
-              <Dropzone label="Genomic file" limit="Max 500 MB" hint="VCF · FASTQ · BAM" icon={Dna} file={dnaFile} accept=".vcf,.vcf.gz,.fastq,.fastq.gz,.fq,.fq.gz,.bam" onFile={(f) => setValue("dna_file", f, { shouldValidate: true })} error={errors.dna_file?.message as string} accessibleName="DNA or genomic file" />
+              <Dropzone label="Genomic file" limit={INVITE_MODE ? "Max 10 MB" : "Max 500 MB"} hint={INVITE_MODE ? "Pre-annotated VCF" : "VCF · FASTQ · BAM"} icon={Dna} file={dnaFile} accept={INVITE_MODE ? ".vcf" : ".vcf,.vcf.gz,.fastq,.fastq.gz,.fq,.fq.gz,.bam"} onFile={(f) => setValue("dna_file", f, { shouldValidate: true })} error={errors.dna_file?.message as string} accessibleName="DNA or genomic file" />
             </div>
               <details className="mt-2 text-xs text-[#595959]">
                 <summary className="w-fit cursor-pointer rounded py-1 text-[#262626] focus-visible:outline-2">Supported formats</summary>
                 <p className="mt-1">Biopsy report: PDF, JPG, JPEG, PNG, TXT, DOC, DOCX, RTF, XML or JSON.</p>
-                <p className="mt-1">Genomic file: VCF, FASTQ, FQ, BAM, TXT, CSV, TSV, XML or JSON. The uploader also accepts gzip-compressed genomic files (.gz).</p>
+                <p className="mt-1">{INVITE_MODE ? "Genomic file: a .vcf containing GENE and HGVS annotations in INFO. Raw FASTQ and BAM analysis is unavailable in this evaluation." : "Genomic file: VCF, FASTQ, FQ, BAM, TXT, CSV, TSV, XML or JSON. The uploader also accepts gzip-compressed genomic files (.gz)."}</p>
               </details>
             </fieldset>
 
             <p className={`text-[12.5px] leading-[19px] ${muted}`}>
-              By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. We never share
-              identifiable data without your explicit consent.
+              {INVITE_MODE
+                ? "For research evaluation only. Submit synthetic or de-identified files you are authorized to use. Uploads are held temporarily on this service; do not submit identifiable patient data."
+                : "By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. We never share identifiable data without your explicit consent."}
             </p>
 
 
@@ -197,7 +199,7 @@ export default function SubmitPage() {
             <div className="flex justify-end border-t border-neutral-200 pt-5">
               <button type="submit" disabled={status === "uploading"} className={`${primaryBtn} sm:w-auto`}>
                 <Upload size={17} strokeWidth={1.75} aria-hidden="true" />
-                {status === "uploading" ? "Uploading & encrypting..." : "Submit sample"}
+                {status === "uploading" ? (INVITE_MODE ? "Submitting..." : "Uploading & encrypting...") : "Submit sample"}
               </button>
             </div>
           </form>
