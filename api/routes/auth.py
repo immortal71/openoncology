@@ -28,12 +28,15 @@ import asyncio
 import hashlib
 import hmac
 import logging
+import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import httpx
 import jwt
+import redis.asyncio as redis_asyncio
+from redis.exceptions import RedisError
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -202,6 +205,37 @@ def _match_invite_code(candidate: str) -> str | None:
     return matched
 
 
+async def _match_short_invite_code(candidate: str) -> str | None:
+    if not settings.invite_short_code or re.fullmatch(r"[0-9]{6}", candidate) is None:
+        return None
+    remaining = settings.invite_short_code_expires_at - int(time.time())
+    if remaining <= 0:
+        return None
+
+    key_digest = hmac.new(
+        settings.secret_key.encode(),
+        f"{settings.invite_short_code}:{settings.invite_short_code_expires_at}".encode(),
+        hashlib.sha256,
+    ).hexdigest()[:20]
+    try:
+        async with redis_asyncio.from_url(settings.redis_url) as redis:
+            attempts = await redis.incr(f"invite:short:attempts:{key_digest}")
+            await redis.expire(f"invite:short:attempts:{key_digest}", remaining)
+    except RedisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Invite verification temporarily unavailable",
+        ) from exc
+    if attempts > 20:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Short invite code attempt limit reached",
+        )
+    if hmac.compare_digest(candidate, settings.invite_short_code):
+        return settings.invite_code_list[0]
+    return None
+
+
 def _mint_invite_token(code: str) -> tuple[str, int]:
     ttl = settings.invite_token_ttl_minutes * 60
     now = int(time.time())
@@ -305,6 +339,8 @@ async def invite_login(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     code = _match_invite_code(body.code.strip())
+    if code is None:
+        code = await _match_short_invite_code(body.code.strip())
     if code is None:
         logger.warning("auth.invite_rejected")
         raise HTTPException(

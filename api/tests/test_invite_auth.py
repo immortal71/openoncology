@@ -19,6 +19,7 @@ from routes import auth
 
 CODE = "invite-code-alpha-0001"
 OTHER = "invite-code-bravo-0002"
+SHORT_CODE = "604281"
 
 
 @pytest.fixture
@@ -26,6 +27,32 @@ def invite_mode(monkeypatch):
     monkeypatch.setattr(auth.settings, "auth_mode", "invite")
     monkeypatch.setattr(auth.settings, "invite_codes", f"{CODE},{OTHER}")
     monkeypatch.setattr(auth.settings, "invite_token_ttl_minutes", 60)
+
+
+@pytest.fixture
+def short_code_mode(invite_mode, monkeypatch):
+    monkeypatch.setattr(auth.settings, "invite_short_code", SHORT_CODE)
+    monkeypatch.setattr(auth.settings, "invite_short_code_expires_at", int(time.time()) + 86400)
+
+    class FakeRedis:
+        attempts = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def incr(self, key):
+            self.attempts += 1
+            return self.attempts
+
+        async def expire(self, key, seconds):
+            assert seconds > 0
+
+    fake = FakeRedis()
+    monkeypatch.setattr(auth.redis_asyncio, "from_url", lambda url: fake)
+    return fake
 
 
 def _creds(token: str) -> HTTPAuthorizationCredentials:
@@ -54,6 +81,31 @@ async def test_wrong_code_is_rejected(client, invite_mode):
     res = await client.post("/api/auth/invite", json={"code": CODE + "x"})
     assert res.status_code == 401
     assert "access_token" not in res.text
+
+
+@pytest.mark.asyncio
+async def test_short_code_uses_existing_invite_identity(client, short_code_mode):
+    res = await client.post("/api/auth/invite", json={"code": SHORT_CODE})
+    assert res.status_code == 200
+    payload = await _resolve(res.json()["access_token"])
+    assert payload["sub"] == auth._invite_identity(CODE)
+    assert short_code_mode.attempts == 1
+
+
+@pytest.mark.asyncio
+async def test_short_code_rejects_wrong_code_and_locks_after_20_attempts(short_code_mode):
+    for _ in range(20):
+        assert await auth._match_short_invite_code("000000") is None
+    with pytest.raises(HTTPException) as exc:
+        await auth._match_short_invite_code(SHORT_CODE)
+    assert exc.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_expired_short_code_does_not_use_redis(short_code_mode, monkeypatch):
+    monkeypatch.setattr(auth.settings, "invite_short_code_expires_at", int(time.time()) - 1)
+    assert await auth._match_short_invite_code(SHORT_CODE) is None
+    assert short_code_mode.attempts == 0
 
 
 @pytest.mark.asyncio
@@ -152,6 +204,32 @@ def test_invite_mode_config_is_validated(codes, message):
             _env_file=None,
             auth_mode="invite",
             invite_codes=codes,
+            secret_key="s" * 64,
+            environment="test",
+        )
+
+
+@pytest.mark.parametrize("short_code", ["12345", "1234567", "１２３４５６", "abcdef"])
+def test_short_code_requires_exactly_six_ascii_digits(short_code):
+    with pytest.raises(ValueError, match="six ASCII digits"):
+        Settings(
+            _env_file=None,
+            auth_mode="invite",
+            invite_codes=CODE,
+            invite_short_code=short_code,
+            invite_short_code_expires_at=1234567890,
+            secret_key="s" * 64,
+            environment="test",
+        )
+
+
+def test_short_code_requires_expiry():
+    with pytest.raises(ValueError, match="Unix timestamp"):
+        Settings(
+            _env_file=None,
+            auth_mode="invite",
+            invite_codes=CODE,
+            invite_short_code=SHORT_CODE,
             secret_key="s" * 64,
             environment="test",
         )
