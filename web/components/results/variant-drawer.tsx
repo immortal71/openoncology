@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronRight, X } from "lucide-react";
 import { evidenceLookup, oncoKbLevel, predictionLabel, type LookupState } from "@/lib/evidence-levels";
 import { PROTEIN_REFERENCE, domainAt, parseProteinChange } from "@/lib/protein";
 import { cn } from "@/lib/utils";
+import { clinvarUrl, cosmicUrl, formatDepth, formatVaf } from "@/lib/variant-links";
 
 export type DrawerVariant = {
   gene: string;
@@ -15,9 +16,14 @@ export type DrawerVariant = {
   oncokb_level?: string | null;
   evidence_lookup_status?: string | null;
   is_targetable?: boolean | null;
+  vaf?: number | null;
+  depth?: number | null;
+  clinvar_id?: string | null;
+  cosmic_id?: string | null;
 };
 
-const NOT_IN_RESULT = ["allele fraction (VAF)", "read depth", "ClinVar review status", "COSMIC count"];
+const NOT_RECORDED = "Not in this result";
+const NOT_IN_RESULT = ["ClinVar review status", "COSMIC count"];
 
 function Field({ label, children, muted = false }: { label: string; children: React.ReactNode; muted?: boolean }) {
   return (
@@ -79,7 +85,12 @@ export function VariantDetail({ variant, cancerType }: { variant: DrawerVariant;
   const prediction = predictionLabel(variant.classification, variant.alphamissense_score);
   const lookup = evidenceLookup(variant.oncokb_level, variant.evidence_lookup_status);
   const oncokbUrl = change ? `https://www.oncokb.org/gene/${encodeURIComponent(variant.gene)}/${encodeURIComponent(change.short)}` : null;
-  const clinvarUrl = `https://www.ncbi.nlm.nih.gov/clinvar/?term=${encodeURIComponent(`${variant.gene}[gene] ${variant.hgvs}`)}`;
+  const vaf = formatVaf(variant.vaf);
+  const depth = formatDepth(variant.depth);
+  const clinvarRecordUrl = clinvarUrl(variant.clinvar_id);
+  const cosmicRecordUrl = cosmicUrl(variant.cosmic_id);
+  const clinvarLookupUrl =
+    clinvarRecordUrl ?? `https://www.ncbi.nlm.nih.gov/clinvar/?term=${encodeURIComponent(`${variant.gene}[gene] ${variant.hgvs}`)}`;
 
   return (
     <div className="space-y-5">
@@ -89,6 +100,38 @@ export function VariantDetail({ variant, cancerType }: { variant: DrawerVariant;
         </Field>
         <Field label="Targetable" muted={typeof variant.is_targetable !== "boolean"}>
           {typeof variant.is_targetable === "boolean" ? (variant.is_targetable ? "Yes, as reported" : "No, as reported") : "Not reported"}
+        </Field>
+      </Section>
+
+      <Section title="Sequencing">
+        <Field label="VAF" muted={!vaf}>
+          {vaf ? <span className="font-mono text-[12.5px] tabular-nums">{vaf}</span> : NOT_RECORDED}
+        </Field>
+        <Field label="Read depth" muted={!depth}>
+          {depth ? <span className="font-mono text-[12.5px] tabular-nums">{depth}</span> : NOT_RECORDED}
+        </Field>
+      </Section>
+
+      <Section title="Database records">
+        <Field label="ClinVar" muted={!clinvarRecordUrl}>
+          {clinvarRecordUrl ? (
+            <a href={clinvarRecordUrl} target="_blank" rel="noreferrer" className={idLinkClass}>
+              {variant.clinvar_id?.trim()}
+              <span className="sr-only"> (opens ClinVar in a new tab)</span>
+            </a>
+          ) : (
+            NOT_RECORDED
+          )}
+        </Field>
+        <Field label="COSMIC" muted={!cosmicRecordUrl}>
+          {cosmicRecordUrl ? (
+            <a href={cosmicRecordUrl} target="_blank" rel="noreferrer" className={idLinkClass}>
+              {variant.cosmic_id?.trim()}
+              <span className="sr-only"> (opens COSMIC in a new tab)</span>
+            </a>
+          ) : (
+            NOT_RECORDED
+          )}
         </Field>
       </Section>
 
@@ -143,16 +186,27 @@ export function VariantDetail({ variant, cancerType }: { variant: DrawerVariant;
             </li>
           ) : null}
           <li>
-            <a href={clinvarUrl} target="_blank" rel="noreferrer" className={linkClass}>
+            <a href={clinvarLookupUrl} target="_blank" rel="noreferrer" className={linkClass}>
               ClinVar <ArrowUpRight size={13} aria-hidden="true" />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           </li>
+          {cosmicRecordUrl ? (
+            <li>
+              <a href={cosmicRecordUrl} target="_blank" rel="noreferrer" className={linkClass}>
+                COSMIC <ArrowUpRight size={13} aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </li>
+          ) : null}
         </ul>
       </section>
     </div>
   );
 }
+
+const idLinkClass =
+  "font-mono text-[12.5px] text-oo-ink underline decoration-oo-line underline-offset-4 hover:decoration-oo-ink-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-oo-hema";
 
 const linkClass =
   "inline-flex items-center gap-1 rounded-md border border-oo-line bg-oo-surface px-2.5 py-1 text-[13px] font-medium text-oo-ink transition-colors duration-150 hover:bg-oo-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-oo-hema";

@@ -25,6 +25,33 @@ router = APIRouter(prefix="/api/results", tags=["results"])
 logger = logging.getLogger(__name__)
 
 
+def _mutation_summary(m) -> dict:
+    """One mutation as the patient summary and oncologist report read it.
+
+    VAF, depth and the database ids are passed through untouched, so a stored
+    0 stays 0 and an unrecorded value stays None. The oncologist report reads
+    ``vaf`` for its low-VAF warnings, which never fired while it was missing.
+    """
+    return {
+        "gene": m.gene,
+        "mutation_type": m.mutation_type,
+        "hgvs_notation": m.hgvs_notation,
+        "classification": str(m.classification.value) if m.classification else None,
+        "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
+        "is_targetable": m.is_targetable,
+        "alphamissense_score": m.alphamissense_score,
+        "vaf": m.vaf,
+        "depth": m.depth,
+        "clinvar_id": m.clinvar_id,
+        "cosmic_id": m.cosmic_id,
+        # None means this variant's lookup state was never recorded, which
+        # is not the same as a lookup that succeeded and found nothing (F3).
+        "evidence_lookup_status": (
+            m.evidence_lookup_status.value if m.evidence_lookup_status else None
+        ),
+    }
+
+
 @router.get("/{submission_id}", response_model=ResultsResponse)
 @limiter.limit(READ_LIMIT)
 async def get_results(
@@ -95,24 +122,7 @@ async def get_results(
         "insufficient_genomic_signal"
     )
 
-    # Build mutation summary list for report generators
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
 
     # Sections that were requested but could not be built. Empty on the normal
     # path. A reader must be able to tell "this section has nothing to say" from
@@ -328,23 +338,7 @@ async def download_patient_letter_pdf(
     submission = await _get_verified_submission(request, submission_id, db, token_payload)
     result = submission.result
     mutations = submission.mutations
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
     ranked = (result.ranked_candidates if result and hasattr(result, "ranked_candidates") else None) or []
     ps = generate_patient_summary(
         ranked_candidates=ranked,
@@ -383,23 +377,7 @@ async def download_oncologist_report_pdf(
     submission = await _get_verified_submission(request, submission_id, db, token_payload)
     result = submission.result
     mutations = submission.mutations
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
     ranked = (result.ranked_candidates if result and hasattr(result, "ranked_candidates") else None) or []
     onc_report = generate_oncologist_report(
         ranked_candidates=ranked,
