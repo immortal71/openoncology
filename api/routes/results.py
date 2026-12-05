@@ -288,6 +288,10 @@ async def get_all_submissions(
             "status": s.status,
             "submitted_at": s.submitted_at,
             "completed_at": s.completed_at,
+            "progress_pct": s.progress_pct,
+            "failure_reason": (
+                s.failure_reason if s.status == SubmissionStatus.failed else None
+            ),
         }
         for s in submissions
     ]

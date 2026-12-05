@@ -354,6 +354,39 @@ async def test_the_status_route_hides_a_reason_on_a_submission_that_has_not_fail
 
 
 @pytest.mark.asyncio
+async def test_dashboard_reports_progress_and_failed_reason_only_for_owned_submissions(
+    client, db_session, seeded_patient
+):
+    failed = await _seed(
+        db_session, seeded_patient, SubmissionStatus.failed, failure.GENOMIC_FAILURE_REASON
+    )
+    processing = await _seed(
+        db_session, seeded_patient, SubmissionStatus.processing, "left over"
+    )
+    complete = await _seed(
+        db_session, seeded_patient, SubmissionStatus.complete, "left over"
+    )
+    processing.progress_pct = 55
+    other_patient = Patient(
+        keycloak_id="another-user", email_hash="another-hash", country="US"
+    )
+    db_session.add(other_patient)
+    await db_session.flush()
+    await _seed(db_session, other_patient, SubmissionStatus.failed, failure.ANALYSIS_FAILURE_REASON)
+    await db_session.commit()
+
+    resp = await client.get("/api/results/dashboard/all")
+
+    assert resp.status_code == 200
+    rows = {row["submission_id"]: row for row in resp.json()}
+    assert set(rows) == {failed.id, processing.id, complete.id}
+    assert rows[failed.id]["failure_reason"] == failure.GENOMIC_FAILURE_REASON
+    assert rows[processing.id]["failure_reason"] is None
+    assert rows[complete.id]["failure_reason"] is None
+    assert rows[processing.id]["progress_pct"] == 55
+
+
+@pytest.mark.asyncio
 async def test_the_results_route_gives_the_reason_instead_of_still_in_progress(
     client, db_session, seeded_patient
 ):
