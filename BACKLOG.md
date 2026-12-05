@@ -134,6 +134,17 @@ The scientific owner should decide what the ranking run can persist for each can
   - Both files are renamed or labelled as synthetic, with no TCGA patient ID
   - Any preprint or application text that calls this a real patient is corrected
 - **Interim**: docs/METHODS.md states that the files are constructed examples.
+- **Track B proposal (2026-12-05), decided together with OO-33 and OO-38**:
+  - The patient label is not the only defect. `validation_results/tcga_05_4382_kras_g12c.vcf` declares `##reference=GRCh37` and carries `12 25398284 C A` labelled `HGVS_C=c.34G>T;HGVS_P=p.Gly12Cys`. On GRCh37 that position is c.35 (G12V), the same error as OO-33. Its TP53 line `17 7673803 G A` labelled R175H is a GRCh38-style codon-273 coordinate under a GRCh37 header (OO-38).
+  - The real TCGA-05-4382 record is already in the repo: `samples/real/pt001_alk_v349f_lung_adenocarcinoma.vcf` and others carry `##patient_id=TCGA-05-4382` with ALK, EGFR and BRAF variants and no KRAS G12C. That confirms the cBioPortal check without a network call.
+  - Other references: `docs/METHODS.md` (line ~460, already caveated), `scripts/concordance_biomarkers.json` and `scripts/clinical (1).tsv` (protected; check whether they cite this file as patient data).
+  - Proposed change, applied by a human with `OO_GUARD_OFF=1`:
+    1. Rename the pair to `validation_results/synthetic_kras_g12c_luad.vcf` and `validation_results/synthetic_kras_g12c_output.json`.
+    2. Replace `##source=OpenOncology-TCGA-05-4382-KRAS-G12C` with `##source=OpenOncology-Synthetic-KRAS-G12C` and add `##comment=Constructed example, not patient data`.
+    3. Correct the coordinates to one build, using the table under OO-33.
+    4. Regenerate the output JSON from the corrected VCF instead of hand-editing it. The OO-39 sotorasib ChEMBL ID correction can land in the same regeneration.
+  - **Acceptance**: `git grep -n "05-4382"` matches only `samples/real/**` (the real record), BACKLOG and the METHODS erratum. The output JSON is byte-identical across two regenerations with `ONCOKB_API_TOKEN` unset. Any preprint or walkthrough text calling this a real patient gets corrected, and that wording change needs the owner's sign-off.
+  - **Gate re-check**: the hard benchmark never reads this file (it calls `get_all_drugs_for_variant_live` and `rank_candidates` directly), so `PYTHONPATH=. python scripts/hard_benchmark_gate.py` must stay unchanged at P@3 ≥ 0.65, Hit@3 ≥ 0.90 and FP = 0. Run it before and after and paste both summaries into the PR. Any change means something other than these files was touched.
 - **Risk**: scientific
 
 ### OO-41: Hosted VCF submissions need an annotation path in production
@@ -171,6 +182,26 @@ The scientific owner should decide what the ranking run can persist for each can
 - **Files**: test-fixtures/dna_sample_kras_g12c.vcf, plus whatever tests read it (guard-protected, do not route around the hook)
 - **The actual decision**: confirm each position against GRCh37/GRCh38, pick one build, add a `##reference=` header, and check whether any test or the demo pipeline depends on the current positions. Also decide whether a KRAS G12C plus NRAS Q61K co-occurrence belongs in a sample meant to look realistic.
 - **Interim**: the `/lab/atlas` marketing page no longer shows the fixture. It shows only GENE, HGVS_P and the protein change for the two variants in the demo result.
+- **Track B proposal (2026-12-05), decided together with OO-33 and OO-40**:
+  - Correction to the Why above: the fixture header does declare `##reference=GRCh38`. The problem is that its positions are not GRCh38. KRAS 25398284 is a GRCh37 position; GRCh38 KRAS codon 12 is near chr12:25245350, as `samples/real/hotspots_grch38.vcf` shows.
+  - The same defects are in an unprotected file that a test reads. `samples/egfr_t790m_demo.vcf` (`##reference=GRCh38`) has `7 55174775 C T` labelled T790M, which falls in the exon 19 deletion region rather than codon 790, plus the same TP53 `7673803 G A` "R175H" line.
+  - Expected coordinates, to be confirmed against Ensembl VEP or ClinVar before any edit. TP53 and CDKN2A are on the minus strand, so the plus-strand REF is the complement.
+
+    | Variant | Fixture now | GRCh37 expected | GRCh38 expected |
+    |---|---|---|---|
+    | KRAS c.34G>T p.G12C | 12:25398284 C>A | 12:25398285 C>A | 12:25245351 C>A |
+    | TP53 c.524G>A p.R175H | 17:7673803 G>A (looks like R273C on GRCh38) | 17:7578406 C>T | 17:7675088 C>T |
+    | NRAS c.181C>A p.Q61K | 1:115256529 C>A | 1:115256530 G>T | 1:114713909 G>T |
+    | EGFR c.2369C>T p.T790M (demo VCF) | 7:55174775 C>T | 7:55249071 C>T | 7:55181378 C>T |
+    | CDKN2A c.172C>T p.R58* | 9:21971020 C>T | verify | verify |
+
+  - What depends on the positions: `_parse_and_annotate_vcf` in `api/workers/genomic_worker.py` keys the lookup on INFO `HGVS_P`/`HGVS` and never on POS/REF/ALT. So correcting the coordinates changes no recommendation. `test_shipped_vcfs_reach_the_evidence_table` in `api/tests/test_vcf_ingestion_safety.py` reads `samples/egfr_t790m_demo.vcf` but only its HGVS. Nothing under `api/tests` reads `test-fixtures/dna_sample_kras_g12c.vcf`; only `test-fixtures/README.md` and `generate_biopsy_pdf.py` name it. Any re-annotating step (VEP, OpenCRAVAT through Nextflow, OO-41) would disagree with the INFO labels.
+  - Proposed change: pick GRCh38 for all shipped fixtures, because the hosted intake and `hotspots_grch38.vcf` use it. Correct POS/REF/ALT per the table and keep the INFO labels. Drop the NRAS Q61K line, or move it to a deliberately co-mutated fixture: KRAS G12C plus NRAS Q61K in one tumour is rare and makes a "realistic" sample look constructed.
+  - **Acceptance**:
+    - Every shipped VCF (`test-fixtures/*.vcf`, `samples/*.vcf`, `validation_results/*.vcf`) has a `##reference=` line, and its records agree with a human-verified pin table.
+    - Add a hermetic test, for example `api/tests/test_fixture_coordinates.py`, that asserts (build, chrom, pos, ref, alt) per (gene, HGVS_P) against that pin table. The test lives outside the protected paths, but the pin table values are a human's call.
+    - `test_vcf_ingestion_safety.py` still passes.
+  - **Gate re-check**: same as OO-40. The hard gate cannot see VCF coordinates, so it should be unchanged before and after. The OO-42 VCF benchmark is the harness that would catch a coordinate or REF mismatch.
 - **Risk**: scientific. It's a sample input that people can load and read.
 
 ### OO-23: PAPER.md title/abstract frame discovery as co-equal to evidence matching; YC pitch does not
@@ -215,6 +246,12 @@ The scientific owner should decide what the ranking run can persist for each can
 - **Files**: test-fixtures/dna_sample_kras_g12c.vcf, samples/demo_output_sample3_nsclc.json (`test-fixtures/**` is protected).
 - **The actual decision**: correct POS to 25398285 (or change the label to G12V), check whether any test or benchmark depends on the current record, and fix the c.35G>T entries in the sample JSON.
 - **Interim**: the redesigned landing page shows only the fixture's annotation fields (GENE, HGVS_C, HGVS_P), not its coordinates.
+- **Track B proposal (2026-12-05)**: decide OO-33, OO-38 and OO-40 as one change, because they share a root cause. The coordinate table, acceptance criteria and gate re-check are under OO-38. Files carrying the G12V coordinate under a G12C label:
+  - `test-fixtures/dna_sample_kras_g12c.vcf` (protected)
+  - `validation_results/tcga_05_4382_kras_g12c.vcf` (protected, OO-40)
+  - `samples/demo_output_sample3_nsclc.json`: line ~32 has `"hgvs_c": "c.35G>T"` on the G12C record; line ~96 has the correct `c.34G>T`. Use c.34G>T in both, or regenerate the file from the corrected fixture.
+  - `api/tests/test_preannotated_vcf.py`, lines 17-18: `12 25398284 G A` labelled `p.G12D`. GRCh37 REF at that position is C, and c.35G>A (G12D) is `C>T` there. The test only checks GENE/HGVS passthrough, so fixing it is test-only, but it should not teach the wrong convention.
+  - Correct reference in the repo: `samples/real/pt003_kras_g12c_breast_invasive_carc.vcf` has `12 25398285 C A` (G12C, GRCh37).
 - **Risk**: scientific. It's the canonical demo variant.
 
 ### OO-32: Demo labels TP53 p.Arg175His "OncoKB LEVEL_3B" while also marking it not targetable
@@ -383,6 +420,32 @@ The scientific owner should decide what the ranking run can persist for each can
   - Hard gate is unaffected (the benchmark calls the lookup and ranker directly, not the worker). Checked every `known_drugs` entry in all four benchmark lists against the gate: 1,745 checks, 9 withheld, all adagrasib for KRAS G12V, which the benchmark scores as LEVEL_3B. Adagrasib is a covalent G12C inhibitor; those entries look wrong and are a human call.
   - Where the benchmark asserts an off-label use (alpelisib in cervical, endometrial and colorectal; erlotinib and gefitinib in glioma; afatinib in HNSCC; capivasertib in NSCLC and endometrial; IDH inhibitors outside their labels; FGFR2 amplification), the rules follow the benchmark and say so in their `basis`. Each is worth a second look.
   - Not covered: BRAF V600 (tumour-agnostic), ERBB2, MTOR/TSC1/TSC2.
+- **Track B proposal (2026-12-05)**. State on `main`: the indication gate is merged in commit `d477fa0` (2026-10-23), so the "on branch, not merged" heading above is stale. `services/indication_gate.py` `partition_candidates()` runs in `ai_worker.run_ai_analysis` right after `_apply_candidate_pool_policy`. Four decisions remain:
+  1. **Cancer-type and alteration-type gating.**
+     - Current behaviour: the gate only runs in the worker. The hard benchmark (`api/services/benchmark.py` `run_hard_clinical_benchmark`) calls `get_all_drugs_for_variant_live` and then `rank_candidates`, so the gate is invisible to P@3. This is the same blind spot OO-21 had.
+     - Nothing passes `line_of_therapy` or `treatment_intent` into `run_ai_analysis`: `api/routes/submit.py` and `genomic_worker` do not collect them. So belzutifan for first-line metastatic RCC is still kept, with a note.
+     - `_LEVEL_TABLE` in `api/services/oncokb_evidence.py` has two `("KRAS", "G12V")` keys in the same dict literal: `{"adagrasib": "LEVEL_3B"}` near line 400 and `{}` near line 1094. Python keeps the last, so the 3B entry is dead code. Meanwhile 6 benchmark cases (for example `KRAS_G12V_NSCLC`, `KRAS_G12V_CRC` and `HC_KRAS_G12V_CRC_REFRACTORY` in `benchmark.py`) still name adagrasib as a known drug for G12V. Check whether `_has_stable_source_coverage` excludes them or whether they count as misses.
+     - Proposed: a human decides (a) whether the gate's alteration rules (fusion-only, G12C-only, KRAS/NRAS-mutant CRC excluding anti-EGFR) move into `_LEVEL_TABLE` / `_CANCER_CONTEXT_OVERRIDES` so the benchmark measures them, or stay worker-only and are measured by OO-42; (b) removes the dead G12V entry and corrects or deletes the adagrasib-for-G12V `known_drugs`, recording each removed case; (c) whether `submit` collects line and intent.
+  2. **Deduplicating salt forms with `parent_name()`.**
+     - Current: `services/oncology_atc.parent_name()` strips trailing salt and formulation words, but candidate keying does not use it. `_apply_candidate_pool_policy._key` in `api/workers/ai_worker.py` lowercases and keeps alphanumerics, so `afatinib` and `afatinib dimaleate` stay separate. `_merge_candidate` has the same problem. Both can take top-3 slots.
+     - Proposed: key both functions on `_key(parent_name(name))`. On collision, keep the record with the stronger OncoKB level, take the union of `evidence_sources`, and display the parent name. Do it in the worker before `rank_candidates`, not in `api/ai/ranking.py`.
+     - Tests: `afatinib` + `afatinib dimaleate` collapse to one candidate. `trastuzumab` and `ado-trastuzumab emtansine` must not collapse (`emtansine` is not a salt word), and neither must `abiraterone` and `abiraterone acetate` vs any distinct molecule.
+     - Review the `_SALT_SUFFIXES` list itself, because `acetate`, `sodium` and `phosphate` occasionally belong to the molecule's identity.
+  3. **Withdrawn-drug check.**
+     - Current: `services/toxicity.py` `_WITHDRAWN_DRUGS` lists 16 safety withdrawals, all non-oncology; abarelix, mobocertinib and infigratinib are absent. `check_withdrawn_status()` matches substrings in both directions (`key in withdrawn_key or withdrawn_key in key`), which can false-positive on short names. Nothing in `api/ai/`, `api/workers/` or `api/routes/` calls it. The `compute_safety_rank_penalty` docstring says `compute_rank_score()` consumes it, but `ranking.py` never calls it.
+     - `_LEVEL_TABLE` still lists `infigratinib` at LEVEL_2 under `("FGFR2","FUSION")` and `("FGFR3","FUSION")`, and its own comment says "withdrawn US Aug 2023". That contradicts CLAUDE.md's rule that withdrawn drugs must not be added.
+     - Proposed: a dated US-market withdrawal registry (drug, date, reason, source; commercial and safety withdrawals both), matched on `parent_name()` equality rather than substrings. Apply it in the worker after the indication gate, moving hits to `excluded_candidates` with reason `withdrawn_us_market`. Add a test asserting that no `_LEVEL_TABLE` drug is in the registry. A human decides whether infigratinib leaves the table. For the concordance pilot, compare the withdrawal date with each patient's treatment year, so abarelix in 2013 is excluded and an earlier patient is not.
+  4. **Meclofenamate cache entry.**
+     - Current: `validation_results/atc_cache.json` has `"meclofenamic acid": ["M01AG04","M02AA18"]` and no `meclofenamate`. `parent_name("meclofenamate sodium")` is `meclofenamate`, which misses. The worker calls `partition_candidates(..., allow_network=False)` (`ai_worker.py` ~1330), so the miss reads as unknown and the drug is kept.
+     - Capromab has the same issue: the cache has `"indium (111in) capromab pendetide": ["V09IB04"]` only.
+     - Proposed: a human adds `meclofenamate` and `meclofenamate sodium` → `["M01AG04","M02AA18"]` and `capromab` / `capromab pendetide` → `["V09IB04"]` to the protected cache. The alternative is an alias map in `oncology_atc.py` (`meclofenamate` → `meclofenamic acid`), which keeps the cache machine-written. Pick one.
+     - Side finding: `atc_codes(..., allow_network=True)` calls `_save_cache()`, which rewrites `validation_results/atc_cache.json` at runtime. That is a protected file the guard cannot see being modified. Decide whether the runtime cache should live elsewhere.
+  - **Acceptance**:
+    - Unit tests for each of the four pieces.
+    - The offline pilot rerun (`scripts/concordance_pilot_run_pipeline.py --indication-gate`) lists every pick withheld, with its reason, and meclofenamate, capromab and abarelix no longer appear in any top 3.
+    - Afatinib and alectinib each occupy at most one slot.
+  - **Gate re-check**: run `PYTHONPATH=. python scripts/hard_benchmark_gate.py` on `main` before any change and after each of steps 1-4, keeping the per-case output. Steps 2-4 in the worker should leave it byte-identical, because the gate never enters the worker. If it moves, something leaked into the lookup or ranker. Step 1(b) changes `known_drugs` and `_LEVEL_TABLE`, so it will move P@3 and Hit@3. Report old and new values with the list of changed cases; the result must still meet P@3 ≥ 0.65, Hit@3 ≥ 0.90 and FP = 0, and no threshold may be lowered. The worker-level effect is measured by OO-42, not by the hard gate.
+  - **Risk**: scientific
 
 ### OO-27: Without an OncoKB token, the worker marks every VCF variant untargetable
 - **Why**: Step 2 of `ai_worker.run_ai_analysis` decides targetability only through `_query_oncokb_with_status`, which calls the live OncoKB API and returns `(None, not_attempted)` when `ONCOKB_API_TOKEN` is unset. No variant becomes targetable, so Step 4 never runs and every submission ends in `no_targetable_mutation`, even with OO-21's notation fixed. The curated `_LEVEL_TABLE`, which CLAUDE.md calls a supported mode rather than a degraded one, is consulted later in `_apply_candidate_pool_policy` but never at the targetability gate. The benchmarks call `get_all_drugs_for_variant_live` directly, which does fall back to the table, so they never see this.
@@ -419,6 +482,69 @@ The scientific owner should decide what the ranking run can persist for each can
 - **Preprint**: `preprints/msk_chord_benchmark.md` is a Research-Square-ready 3-page tech note describing the cohort, scorer, head-to-head and per-cancer breakdown. Not yet submitted.
 - **Known residual limit**: the ranker is not line-of-therapy aware. The 221 ERBB2-amp breast patients on later-line HER2 drugs (lapatinib, neratinib, tucatinib, trastuzumab emtansine) correctly match on class (100%) but miss on exact drug because OncoKB ranks trastuzumab/pertuzumab first. This is the chief driver of breast-cancer top-3 exact being 64% while class is 100%. A follow-up could rank by first-vs-later line.
 - **Follow-ups**: live OncoKB token would cover the remaining 39 unmatched benchmarkable patients (mostly rare TSC1/TSC2 missense).
+- **Track B proposal (2026-12-05): finish OO-29**
+  - **Branch status (checked read-only)**: `origin/fix/oo-29-mskchord-benchmark` is one commit, `39c76a0`, branched from `f7f4b42`, and is 89 commits behind `main`. `git cherry origin/main origin/fix/oo-29-mskchord-benchmark` marks that commit `-`, meaning it is patch-equivalent to `3a683a1`, which is already on `main`. `main` also has `ae0e8ca` ("v3: CNA + head-to-head + top-1 metrics + preprint") on top. Merging the branch adds nothing and would only replay an older BACKLOG and README diff. **Proposed: close the branch unmerged.** "Finishing" OO-29 now means a human signing off on what is already on `main` and already quoted publicly (README.md line ~51, `docs/BENCHMARK.md`, `preprints/msk_chord_benchmark.md`).
+  - **Numbers a human must review** (`validation_results/msk_chord_scored_metrics.json`):
+
+    | Metric | Value |
+    |---|---|
+    | Benchmarkable | 2,505 |
+    | With a prediction | 2,466 (98.4%) |
+    | Top-3 exact | 2,094 (84.9% of predictions; 83.6% of benchmarkable) |
+    | Top-3 same-class | 100.0% / 98.4% |
+    | Top-1 exact | 1,740 (70.6%) |
+    | OncoKB-only baseline, top-3 exact | 73.7% of benchmarkable |
+    | Per cancer type, top-3 exact | NSCLC 1,569/1,710; breast 325/507; CRC 92/136; prostate 69/69; pancreatic 44 (39 exact) |
+
+    The excluded denominators are 2,632 "miss" (no qualifying alteration) and 53 unevaluable. The earlier "91.3% exact" headline (2,236 predicted) is superseded and should appear nowhere current.
+  - **Methodology questions to settle before the numbers stand**:
+    1. *Treatment-conditioned input.* `_qualifying_alterations()` in `scripts/mskchord/run_openoncology_on_mskchord.py` feeds the lookup only the (gene, variant) pairs that justify the drug the patient actually **received** (`targeted_match`). The outcome selects the input. A patient with KRAS G12C and EGFR L858R who received osimertinib is scored on EGFR alone. Variant selection is never tested, and 100% same-class is close to true by construction, because the ground-truth map and the class map are both derived from labels.
+    2. *Not the ranker.* `_rank_for_variant()` sorts by OncoKB level, then by dict insertion order, and skips `rank_candidates()`. That means no resistance gate, no source-diversity or co-mutation penalties and no clinical-priority boost. The preprint §2.3 calls this "the ranker". Either rename it an evidence-lookup concordance benchmark, or rerun it through `rank_candidates` with the frozen `ranking_config`.
+    3. *Tuning on the evaluation cohort.* The CIViC family filter and the "preserve OncoKB's own ordering within a level" rule landed in `3a683a1` the same day, moving exact top-3 from 62.1% to 91.3%. Their justification is that they match "how these patients are actually prescribed", which is this cohort. That is the tuning/evaluation leakage class listed in CLAUDE.md. Dict insertion order in `_LEVEL_TABLE` has also become an untracked tunable outside `ranking_config.py`.
+    4. *Hermeticity.* With `ONCOKB_API_TOKEN` set, `get_all_drugs_for_variant_live` queries live OncoKB, so the run is reproducible only with the token unset. Record that, plus the snapshot dates of `civic_actionable_evidence.json` and the cohort, in the metrics file.
+  - **Proposed acceptance**:
+    - The branch is closed.
+    - A human picks the label (lookup vs ranker) and the preprint, README and `docs/BENCHMARK.md` use it consistently.
+    - Either a pre-registered held-out split (for example a stable hash of `patient_id`, rules frozen before the held-out half is scored), or the pre-tuning static-only numbers reported next to the tuned ones.
+    - A variant-agnostic run that feeds **all** of a patient's actionable alterations, reported beside the treatment-conditioned one.
+    - With the token unset, `run_openoncology_on_mskchord.py` followed by `score_mskchord.py --results` reproduces `msk_chord_openoncology_run.json` and `msk_chord_scored_metrics.json` byte-identically on two consecutive runs.
+    - Preprint submission stays the owner's decision.
+  - **Gate re-check**: the MSK runner changes no file under `api/ai/**` or `api/services/oncokb_evidence.py`, so the hard gate should be unaffected. Run `PYTHONPATH=. python scripts/hard_benchmark_gate.py` on the `main` commit the preprint cites and paste P@3, Hit@3 and FP into the sign-off. If any follow-up touches `_LEVEL_TABLE` order or routes the runner through `rank_candidates`, rerun the gate and require P@3 ≥ 0.65, Hit@3 ≥ 0.90 and FP = 0 before the MSK numbers are regenerated.
+- **Risk**: scientific
+
+### OO-42: A VCF-input end-to-end benchmark (ingestion → worker → ranking)
+- **Why**: Every benchmark in the repo feeds protein notation straight to `get_all_drugs_for_variant_live` and `rank_candidates`:
+  - `run_hard_clinical_benchmark` in `api/services/benchmark.py`
+  - `scripts/holdout_validation.py`
+  - the MSK-CHORD runner
+
+  None passes through `genomic_worker._parse_and_annotate_vcf` or `ai_worker.run_ai_analysis`. That is why OO-21 (coding notation reaching a protein-keyed table) and OO-27 (no token meant nothing was targetable) reported P@3 0.80 while every real submission returned `no_targetable_mutation`. It is also why the OO-26 indication gate and the ATC gate, both worker-only, are unmeasured. The only ingestion-level check is `test_shipped_vcfs_reach_the_evidence_table` in `api/tests/test_vcf_ingestion_safety.py`: two VCFs, one assertion that a drug is reachable, and no ranking.
+- **Proposed fixtures** (all `##reference=`-tagged, one build each, coordinates verified as in OO-38):
+  1. *Hard-benchmark mirror.* One single-sample VCF per `HARD_CLINICAL_CASES` entry, with the same gene, variant, cancer type and `known_drugs`, and `co_alterations` as extra records. Three notation variants per case: `HGVS_P=p.Thr790Met`; `HGVS=T790M` (the `samples/real/` style); and `HGVS_C` only. The coding-only variant is the OO-21 regression and is expected to return no recommendation with a visible warning; score it separately rather than as a miss. Generated once by a human from a pinned (gene, HGVS_P) → (chrom, pos, ref, alt) table, then committed and never regenerated during a run.
+  2. *Real single-variant VCFs.* `samples/real/pt*.vcf` (about 500 TCGA/cBioPortal records, GRCh37, with a companion `.txt` giving study, sample and cancer type). Use them as an ingestion-robustness and no-crash set, and as a precision set for non-actionable variants (TP53 and the like must not produce a high-confidence top 3). They carry no treatment truth, so they do not feed P@3.
+  3. *Ingestion edge cases.* Multi-allelic ALT, non-PASS FILTER, isoform lists (`H168P, H129P`), `.` values, gzip, and a file with records but no GENE (must fail visibly per `_passthrough_preannotated_vcf`).
+  - Location: `test-fixtures/vcf_benchmark/` with a `manifest.json` (fixture → case_id, cancer_type, expected outcome). This is a protected path, so a human commits it.
+- **Proposed harness**: `scripts/vcf_e2e_benchmark.py` (protected, human-written) plus a CI-sized pytest, `api/tests/test_vcf_e2e_benchmark.py`, that runs a fixed subset. For each fixture:
+  1. `_parse_and_annotate_vcf()`.
+  2. Persist the mutations to a temp-file SQLite DB, using the `get_sync_session` patch pattern from `api/tests/test_gdpr_worker.py`.
+  3. Call `run_ai_analysis(submission_id, patient_id, vcf_s3_key, cancer_type)` with `ONCOKB_API_TOKEN` unset.
+  4. Read `Result` and `RepurposingCandidate` rows back.
+
+  For hermeticity, patch the network layer of `_query_repurposing_candidates` (DGIdb, OpenTargets, ChEMBL), AlphaMissense, AlphaFold, DiffDock and the LLM explainer to return fixed fixtures or nothing. ATC stays `allow_network=False` and CIViC uses the committed TSV. A guard that fails on any outbound socket would make leaks loud. Refactoring `run_ai_analysis`'s body into a pure `analyse_mutations(mutations, cancer_type, ...)` would avoid the DB, but it touches the worker and is part of the decision.
+- **Proposed metrics**, reported beside the hard gate's own numbers for the same cases:
+  - VCF-path standard P@3, Hit@3 and FP, using the gate's definitions (`standard_precision_at_k`, `hit_at_k`, high-confidence FP over `expect_empty` cases).
+  - **Path agreement**: the share of cases whose VCF-path top 3 equals the direct-path top 3, with every disagreement listed by stage. Stages are parse, notation, targetability (Step 2), pool policy, indication gate, ATC gate and rank.
+  - Per-notation recall: `HGVS_P`, `HGVS` and `HGVS_C`-only.
+  - `recommendation_state` distribution and `evidence_lookup_status` counts.
+  - On the real set: the crash or failed-parse rate (target 0) and the non-actionable high-confidence rate.
+  - Determinism: two runs give byte-identical output.
+- **Acceptance**:
+  - The harness runs offline in under the CI budget with a fixed subset in pytest and the full set via `make` or the script.
+  - Its first report is committed to `validation_results/vcf_e2e_benchmark.json` by a human.
+  - Every direct-vs-VCF disagreement is either explained or filed as its own OO entry.
+  - A human decides whether VCF-path thresholds join `scripts/hard_benchmark_gate.py` (for example the same P@3 ≥ 0.65, Hit@3 ≥ 0.90 and FP = 0, plus path agreement ≥ some agreed floor), or stay a report until OO-26 and OO-41 settle.
+- **Gate re-check**: building the harness touches no ranking code, so `scripts/hard_benchmark_gate.py` must be byte-identical before and after. Run it and attach both outputs. From then on, any OO-21/OO-26/OO-27-class change reruns both gates. A change that moves only the VCF-path numbers has to be explained, never absorbed.
+- **Risk**: scientific. It creates a new reported metric and may become a CI gate.
 
 ---
 
