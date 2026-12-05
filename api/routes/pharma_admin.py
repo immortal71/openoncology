@@ -14,7 +14,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +52,10 @@ class PharmaApplyRequest(BaseModel):
 class PharmaVerifyRequest(BaseModel):
     approved: bool
     rejection_reason: Optional[str] = None
+
+
+class PharmaBindRequest(BaseModel):
+    keycloak_id: str = Field(min_length=1, max_length=128)
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
@@ -103,11 +107,53 @@ async def verify(
         raise not_found_error(request, "Company not found")
 
     company.verified = body.approved
+    if not body.approved:
+        company.keycloak_id = None
     await db.commit()
 
     action = "approved" if body.approved else "rejected"
     logger.info("Pharma company %s %s by admin", company_id, action)
     return {"id": company_id, "verified": body.approved, "status": action}
+
+
+@router.post("/bind/{company_id}")
+@limiter.limit(WRITE_LIMIT)
+async def bind_identity(
+    request: Request,
+    company_id: str,
+    body: PharmaBindRequest,
+    _: dict = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    company = await db.get(PharmaCompany, company_id)
+    if company is None or not company.verified:
+        raise not_found_error(request, "Verified company not found")
+    if company.keycloak_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Company already bound")
+    existing = await db.scalar(
+        select(PharmaCompany.id).where(PharmaCompany.keycloak_id == body.keycloak_id)
+    )
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Identity already bound")
+    company.keycloak_id = body.keycloak_id
+    await db.commit()
+    return {"id": company.id, "bound": True}
+
+
+@router.delete("/bind/{company_id}")
+@limiter.limit(WRITE_LIMIT)
+async def unbind_identity(
+    request: Request,
+    company_id: str,
+    _: dict = Depends(_require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    company = await db.get(PharmaCompany, company_id)
+    if company is None:
+        raise not_found_error(request, "Company not found")
+    company.keycloak_id = None
+    await db.commit()
+    return {"id": company.id, "bound": False}
 
 
 @router.get("/")

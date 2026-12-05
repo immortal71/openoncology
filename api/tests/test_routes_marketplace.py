@@ -15,7 +15,7 @@ Covers:
 
 RBAC enforced:
   - patient token: standard tests
-  - pharma email match: used for submit_bid path
+  - pharma subject binding: used for submit_bid path
 """
 
 import sys
@@ -31,13 +31,14 @@ from unittest.mock import AsyncMock, patch
 AUTH = {"Authorization": "Bearer test-token"}
 
 
-async def _seed_pharma(db_session, verified=True, email="pharma@test.com"):
+async def _seed_pharma(db_session, verified=True, email="pharma@test.com", keycloak_id=None):
     from models.pharma import PharmaCompany
     company = PharmaCompany(
         name="TestPharma Corp",
         country="US",
         description="Clinical-stage oncology company",
         contact_email=email,
+        keycloak_id=keycloak_id,
         verified=verified,
         min_order_usd=5000.0,
     )
@@ -330,7 +331,7 @@ class TestGetDrugRequestDetail:
         from models.bid import DiscoveryStatus
         req = await _seed_drug_request(db_session, seeded_patient)
         req.discovery_status = DiscoveryStatus.failed
-        req.discovery_error = "ChEMBL API timeout"
+        req.discovery_error = "ConnectError: https://internal-host:5432/?token=secret"
         db_session.add(req)
         await db_session.commit()
         resp = await client.get(f"/api/marketplace/drug-requests/{req.id}")
@@ -338,6 +339,9 @@ class TestGetDrugRequestDetail:
         body = resp.json()
         assert body["status"] == "failed"
         assert body["stage"] == 2
+        assert "internal-host" not in resp.text
+        assert "secret" not in resp.text
+        assert "ConnectError" not in resp.text
 
     async def test_complete_status_returns_full_brief(
         self, client: AsyncClient, db_session, seeded_patient
@@ -397,18 +401,18 @@ class TestSubmitBid:
             json={"price_usd": 50000.0, "estimated_weeks": 12},
             headers=AUTH,
         )
-        # Should be 403 (pharma check happens first based on email match) or 404
+        # Pharma identity is checked before the request lookup.
         assert resp.status_code in (403, 404)
 
     async def test_pharma_can_submit_bid(
         self, client: AsyncClient, db_session, seeded_patient
     ):
-        """A verified pharma whose email matches the auth token can bid."""
-        # Create pharma whose contact_email matches the test token's email
+        """A verified pharma bound to the auth token's subject can bid."""
         pharma = await _seed_pharma(
             db_session,
             verified=True,
             email="patient@test.openoncology.local",
+            keycloak_id="test-user-123",
         )
         req = await _seed_drug_request(db_session, seeded_patient)
         resp = await client.post(
@@ -430,6 +434,7 @@ class TestSubmitBid:
             db_session,
             verified=True,
             email="patient@test.openoncology.local",
+            keycloak_id="test-user-123",
         )
         req = await _seed_drug_request(db_session, seeded_patient)
         # req has max_budget_usd=250_000
@@ -588,6 +593,7 @@ class TestDiscoveryBrief:
             patient_id=seeded_patient.id,
             cancer_type="Lung adenocarcinoma",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(sub)
         await db_session.flush()
@@ -618,6 +624,7 @@ class TestDiscoveryBrief:
             patient_id=seeded_patient.id,
             cancer_type="Lung adenocarcinoma",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(sub)
         await db_session.flush()
@@ -659,6 +666,7 @@ class TestCustomDrugReport:
             patient_id=seeded_patient.id,
             cancer_type="Lung adenocarcinoma",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(sub)
         await db_session.flush()
@@ -702,6 +710,7 @@ class TestCustomDrugReport:
             patient_id=seeded_patient.id,
             cancer_type="Unknown",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(sub)
         await db_session.flush()
