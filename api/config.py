@@ -1,3 +1,5 @@
+import re
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -37,6 +39,8 @@ class Settings(BaseSettings):
     # it requires INVITE_CODES and never silently falls back to the other mode.
     auth_mode: str = "keycloak"
     invite_codes: str = ""
+    invite_short_code: str = ""
+    invite_short_code_expires_at: int = 0
     invite_token_ttl_minutes: int = 480
 
     # Single-instance deployments (a free web service with no worker processes).
@@ -227,6 +231,11 @@ class Settings(BaseSettings):
                 raise ValueError("Every invite code must be at least 16 characters")
             if len(set(codes)) != len(codes):
                 raise ValueError("INVITE_CODES contains a duplicate")
+            if self.invite_short_code:
+                if re.fullmatch(r"[0-9]{6}", self.invite_short_code) is None:
+                    raise ValueError("INVITE_SHORT_CODE must be exactly six ASCII digits")
+                if self.invite_short_code_expires_at <= 0:
+                    raise ValueError("INVITE_SHORT_CODE_EXPIRES_AT must be a Unix timestamp")
             if self.invite_token_ttl_minutes < 1:
                 raise ValueError("INVITE_TOKEN_TTL_MINUTES must be positive")
         return self

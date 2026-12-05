@@ -45,6 +45,13 @@ suitable for identifiable data.
    invite code from the `openoncology-api` service's Environment tab and share it
    with reviewers. To use several codes, replace the value with a comma-separated
    list, each 16+ characters, one per reviewer.
+
+   For a temporary six-digit access code, set `INVITE_SHORT_CODE` to six ASCII
+   digits and `INVITE_SHORT_CODE_EXPIRES_AT` to a Unix timestamp, then redeploy.
+   The short code uses the first long invite code's identity, so it sees that
+   reviewer's existing cases. Redis permits at most 20 short-code attempts in
+   total before expiry. The long invite code remains available if the short
+   code expires or is locked. Never commit either code to Git.
 3. In Vercel (Root Directory `web`) → Environment Variables:
    - `NEXT_PUBLIC_API_URL` = the `openoncology-api` URL from Render
    - `NEXT_PUBLIC_AUTH_MODE` = `invite`
