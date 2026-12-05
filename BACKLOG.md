@@ -10,6 +10,12 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 
 ## Ready
 
+### December 5 hosted research pilot handoff
+
+The invite-only Render API is live at `https://openoncology-api.onrender.com`; `/ready` reported database and Redis healthy on December 5. The live `oncopurpose.com/submit` page displayed the invite field. The previous agent's handoff reports one completed synthetic VCF submission, but this session did not repeat a full upload. The free deployment accepts pre-annotated VCFs and uses temporary local upload storage; it is not a treatment-decision or identifiable-patient-data service.
+
+[PR #231](https://github.com/immortal71/openoncology/pull/231) narrows invite intake to one `.vcf` under 10 MB and corrects the public form's FASTQ/BAM and encryption claims. Merge and deploy it before asking new reviewers to use the live form. TypeScript, ESLint and Ruff passed; five focused guard cases executed successfully, but the local pytest process hung during shutdown on Windows. After deploy, recheck the browser copy and a synthetic VCF end to end. Keep OO-41 and OO-12 open for the clinical and operational work.
+
 ### Atlas and Results review plan
 
 1. **Reviewer walkthrough.** Product owner and frontend engineer check the production Atlas entry, bookmarked walkthrough, candidate selection and candidate PDF on desktop and mobile. Recruit three people unfamiliar with the product. From the homepage, ask them to open the example, identify the matched variant and candidate, explain what the near-tie establishes, find the source limitation and export the selected drug. Record raw answers, elapsed time and PDF identity. Proposed target is three independent completions within 90 seconds with no score misinterpretation. Browser automation covers navigation and styling. Human comprehension remains to be tested.
