@@ -16,6 +16,8 @@ async function mockCase(page: Page, id: string, verdict: string | null, withheld
         evidence_provenance: { path: "stale_cache", is_current: false },
         algorithm_version: { version: "test-v1" },
       } });
+    } else if (path === "/api/submit/" + id + "/status") {
+      await route.fulfill({ json: { submission_id: id, status: "complete", cancer_type: "Melanoma" } });
     } else if (path === "/api/repurposing/" + id) {
       await route.fulfill({ json: {
         candidates: [candidate], evidence_provenance: { recommendations_withheld: withheld, withheld_reason: "Evidence review required" },
@@ -83,7 +85,7 @@ test("submission form posts both files, polls and hands off the completed case",
     }
     await route.fulfill({ json: { submission_id: id, status: "queued", job_id: "fixture-job" } });
   });
-  await page.route("**/api/results/" + id, route => route.fulfill({ json: { submission_id: id, status: "processing" } }), { times: 1 });
+  await page.route("**/api/submit/" + id + "/status", route => route.fulfill({ json: { submission_id: id, status: "processing" } }), { times: 1 });
   await page.goto("/submit");
   await page.getByLabel("Cancer type").fill("Melanoma");
   await page.getByLabel("Biopsy report file").setInputFiles({ name: "synthetic.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic browser test") });

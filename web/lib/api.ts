@@ -5,6 +5,17 @@
 
 import type { CaseMutation } from "@/lib/workspace";
 
+export interface SubmissionStatusResponse {
+  submission_id: string;
+  status: string;
+  cancer_type?: string | null;
+  submitted_at?: string | null;
+  completed_at?: string | null;
+  progress_pct?: number | null;
+  /** Set only when status is "failed": a short sentence safe to show the patient. */
+  failure_reason?: string | null;
+}
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const REQUEST_TIMEOUT_MS = 15000;
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -147,8 +158,12 @@ export const api = {
       body: form,
     }, UPLOAD_TIMEOUT_MS),
 
+  /** Get the processing state of a submission, and why it failed if it did */
+  getSubmissionStatus: (submissionId: string) =>
+    request<SubmissionStatusResponse>(`/api/submit/${submissionId}/status`),
+
   /** Get submission status + mutation results */
-  getResults: (submissionId: string) =>
+  getResults:(submissionId: string) =>
     request<{
       submission_id: string;
       status: string;

@@ -3,6 +3,7 @@ Submit route — receives patient biopsy PDF + DNA file, queues genomic pipeline
 """
 import asyncio
 import functools
+import logging
 
 from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,10 +15,13 @@ from models.patient import Patient
 from models.submission import Submission, SubmissionStatus
 from services.storage import upload_encrypted_file
 from workers.genomic_worker import run_genomic_pipeline
+from workers._failure import ENQUEUE_FAILURE_REASON
 from routes.auth import get_current_patient
 from middleware.rate_limit import limiter, READ_LIMIT, UPLOAD_LIMIT
 from schemas import SubmissionResponse, SubmissionStatusOut
 from utils.http import not_found_error, validation_error
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/submit", tags=["submit"])
 
@@ -166,13 +170,34 @@ async def submit_sample(
         args=[submission_id, patient.id, biopsy_key, dna_key, cancer_type, dna_r2_key],
         queue="genomic",
     )
-    if settings.celery_inline:
-        # Inline mode executes the whole task chain inside this call. The AI step
-        # starts its own event loop, which fails inside the request's running one,
-        # so it runs on a worker thread, which has none.
-        job = await asyncio.to_thread(enqueue)
-    else:
-        job = enqueue()
+    try:
+        if settings.celery_inline:
+            # Inline mode executes the whole task chain inside this call. The AI step
+            # starts its own event loop, which fails inside the request's running one,
+            # so it runs on a worker thread, which has none.
+            job = await asyncio.to_thread(enqueue)
+        else:
+            job = enqueue()
+    except Exception as exc:
+        # Inline, a failing task raises out of apply_async after recording why on
+        # the submission; queued, this is the broker refusing the task. Either way
+        # the row exists, so answer with its id and let the progress page show the
+        # failure rather than returning a 500 that leaves the patient with nothing.
+        logger.error(
+            "[submit] Pipeline for submission %s did not run: %s",
+            submission_id, type(exc).__name__,
+        )
+        await db.refresh(submission)
+        if submission.status != SubmissionStatus.failed or not submission.failure_reason:
+            submission.status = SubmissionStatus.failed
+            submission.failure_reason = submission.failure_reason or ENQUEUE_FAILURE_REASON
+            await db.commit()
+        return {
+            "status": SubmissionStatus.failed.value,
+            "submission_id": submission_id,
+            "job_id": None,
+            "message": submission.failure_reason,
+        }
     submission.pipeline_job_id = job.id
     await db.commit()
 
@@ -211,4 +236,10 @@ async def get_submission_status(
         "cancer_type": submission.cancer_type,
         "submitted_at": submission.submitted_at,
         "completed_at": submission.completed_at,
+        "progress_pct": submission.progress_pct,
+        "failure_reason": (
+            submission.failure_reason
+            if submission.status == SubmissionStatus.failed
+            else None
+        ),
     }

@@ -16,6 +16,13 @@ import os
 import logging
 
 from workers import celery_app
+from workers._failure import (
+    ANALYSIS_FAILURE_REASON,
+    GENOMIC_FAILURE_REASON,
+    STALE_FAILURE_REASON,
+    is_final_attempt,
+    mark_submission_failed,
+)
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -140,28 +147,35 @@ def run_genomic_pipeline(
                     }
                 db.commit()
 
-        # 6. Queue AI worker
-        from workers.ai_worker import run_ai_analysis
+    except Exception as exc:
+        logger.error(f"[genomic] Pipeline failed for {submission_id}: {exc}")
+        # Only the last attempt marks the submission failed. Marking it on every
+        # attempt told the progress page the job was over while a retry was
+        # still coming.
+        if is_final_attempt(self):
+            mark_submission_failed(submission_id, GENOMIC_FAILURE_REASON)
+        raise self.retry(exc=exc)
+
+    # 6. Queue AI worker. Outside the try above on purpose: in inline mode
+    # apply_async runs the AI task inside this call, so its failure surfaces
+    # here. Retrying the genomic stage for it would rerun Nextflow and store the
+    # mutations again, and would overwrite the reason the AI stage recorded.
+    from workers.ai_worker import run_ai_analysis
+    try:
         job = run_ai_analysis.apply_async(
             args=[submission_id, patient_id, vcf_s3_key, cancer_type],
             queue="ai",
         )
+    except Exception:
+        mark_submission_failed(submission_id, ANALYSIS_FAILURE_REASON, overwrite=False)
+        raise
 
-        with get_sync_session() as db:
-            submission = db.get(Submission, submission_id)
-            submission.ai_job_id = job.id
-            db.commit()
+    with get_sync_session() as db:
+        submission = db.get(Submission, submission_id)
+        submission.ai_job_id = job.id
+        db.commit()
 
-        logger.info(f"[genomic] Pipeline complete for {submission_id}. AI job: {job.id}")
-
-    except Exception as exc:
-        logger.error(f"[genomic] Pipeline failed for {submission_id}: {exc}")
-        with get_sync_session() as db:
-            submission = db.get(Submission, submission_id)
-            if submission:
-                submission.status = SubmissionStatus.failed
-                db.commit()
-        raise self.retry(exc=exc)
+    logger.info(f"[genomic] Pipeline complete for {submission_id}. AI job: {job.id}")
 
 
 def _download_from_minio(s3_key: str, workdir: str) -> str:
@@ -549,27 +563,37 @@ def _upload_vcf_to_minio(vcf_path: str, patient_id: str, submission_id: str) -> 
     acks_late=True,
 )
 def sweep_stale_submissions(self):
-    """Fail submissions stuck in 'queued' or 'processing' for more than 6 hours."""
+    """Fail submissions stuck short of complete for more than 6 hours."""
     from datetime import datetime, timedelta, UTC
     from sqlalchemy import select
     from workers._db_sync import get_sync_session
     from models.submission import Submission, SubmissionStatus
 
-    cutoff = datetime.now(UTC) - timedelta(hours=6)
+    # submitted_at is stored naive UTC, so the cutoff is too. The query used
+    # Submission.created_at, which the model does not have, so every sweep
+    # raised AttributeError and nothing stuck was ever failed.
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=6)
     with get_sync_session() as db:
         stale = db.execute(
             select(Submission).where(
                 # queued as well as processing. A submission whose task never
                 # started stays queued forever, and the sweeper that exists to
                 # catch stuck work was looking only at work that had started.
+                # awaiting_ai for the same reason one stage later: an AI worker
+                # lost mid-task leaves the submission there.
                 Submission.status.in_(
-                    (SubmissionStatus.processing, SubmissionStatus.queued)
+                    (
+                        SubmissionStatus.processing,
+                        SubmissionStatus.queued,
+                        SubmissionStatus.awaiting_ai,
+                    )
                 ),
-                Submission.created_at < cutoff,
+                Submission.submitted_at < cutoff,
             )
         ).scalars().all()
         for s in stale:
             s.status = SubmissionStatus.failed
-            logger.warning("[genomic] Swept stale submission %s (stuck since %s)", s.id, s.created_at)
+            s.failure_reason = STALE_FAILURE_REASON
+            logger.warning("[genomic] Swept stale submission %s (stuck since %s)", s.id, s.submitted_at)
         db.commit()
     logger.info("[genomic] Swept %d stale submissions", len(stale))
