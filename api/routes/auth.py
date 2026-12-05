@@ -264,6 +264,7 @@ def _decode_invite_token(token: str) -> dict:
 
 async def get_current_patient(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    request: Request = None,
 ) -> dict:
     """
     Dependency — validates the Keycloak JWT and returns the token payload.
@@ -271,8 +272,17 @@ async def get_current_patient(
 
     In AUTH_MODE=invite only invite tokens are accepted and Keycloak is never
     consulted, so the two modes cannot both authenticate the same deployment.
+
+    The verified subject is left on request.state for the audit middleware,
+    which otherwise only sees the unverified claim in the token.
     """
-    token = credentials.credentials
+    payload = await _verify_token(credentials.credentials)
+    if request is not None:
+        request.state.verified_subject = payload.get("sub")
+    return payload
+
+
+async def _verify_token(token: str) -> dict:
     if settings.auth_mode == "invite":
         return _decode_invite_token(token)
     if settings.environment == "development" and token == "demo-local-token":

@@ -23,6 +23,8 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 
+from services.audit_trail import hash_ip, record
+
 # Routes that handle PHI — all others are ignored.
 #
 # Keep this in step with the routers mounted in main.py. `/api/fhir` was missing,
@@ -93,9 +95,38 @@ class AuditMiddleware(BaseHTTPMiddleware):
             )
         )
 
+        await _persist(request, {
+            "occurred_at": _utc_naive(),
+            "request_id": request_id,
+            "subject": getattr(request.state, "verified_subject", None),
+            "claimed_subject": None if user_id in ("anonymous", "unknown") else user_id[:255],
+            "method": request.method[:10],
+            "path": request.url.path[:512],
+            "status_code": response.status_code,
+            "ip_hash": hash_ip(ip),
+        })
+
         # Expose request-id to client for support tracing
         response.headers["X-Request-Id"] = request_id
         return response
+
+
+async def _persist(request: Request, fields: dict) -> None:
+    """Store the event. A failure is logged and never turns into a failed request."""
+    from database import get_db
+
+    provider = request.app.dependency_overrides.get(get_db, get_db)
+    agen = provider()
+    try:
+        session = await agen.__anext__()
+        await record(session, fields)
+    except Exception as exc:
+        audit_logger.error(
+            json.dumps({"event": "audit_persist_failed", "request_id": fields["request_id"],
+                        "error": type(exc).__name__}, separators=(",", ":"))
+        )
+    finally:
+        await agen.aclose()
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -125,6 +156,11 @@ def _client_ip(request: Request) -> str:
         # Only trust the first IP in the chain
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+def _utc_naive():
+    from datetime import datetime, UTC
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def _utc_now() -> str:
