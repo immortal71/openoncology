@@ -22,6 +22,10 @@ ANALYSIS_FAILURE_REASON = (
 ENQUEUE_FAILURE_REASON = (
     "We could not start processing your sample. Please submit it again later."
 )
+QC_WITHHELD_REASON = (
+    "Quality control did not establish that this sample can be interpreted, so "
+    "drug rankings were withheld."
+)
 STALE_FAILURE_REASON = (
     "Processing took too long and was stopped. Please submit your sample again."
 )

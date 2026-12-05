@@ -3,17 +3,22 @@ Submit route — receives patient biopsy PDF + DNA file, queues genomic pipeline
 """
 import asyncio
 import functools
+import hashlib
+import hmac
 import logging
 
-from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, status
+from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
-from config import settings
+from config import settings, is_hardened
 from database import get_db
 from models.patient import Patient
 from models.submission import Submission, SubmissionStatus
-from services.storage import upload_encrypted_file
+from services.storage import MAX_FILE_SIZE_BYTES, upload_encrypted_file
+from services.sample_qc import qc_allows_recommendations
+from services.genomic_upload import validate_genomic_upload
 from workers.genomic_worker import run_genomic_pipeline
 from workers._failure import ENQUEUE_FAILURE_REASON
 from routes.auth import get_current_patient
@@ -25,18 +30,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/submit", tags=["submit"])
 
-ALLOWED_BIOPSY_TYPES = {"application/pdf", "image/jpeg", "image/png"}
-ALLOWED_DNA_TYPES = {
-    "text/plain",               # VCF / FASTQ plain text
-    "application/gzip",         # FASTQ.gz / VCF.gz
-    "application/octet-stream", # BAM / binary VCF
-}
 ALLOWED_BIOPSY_EXT = {"pdf", "jpg", "jpeg", "png", "txt", "doc", "docx", "rtf", "xml", "json"}
-ALLOWED_DNA_EXT = {"vcf", "fastq", "fq", "bam", "gz", "txt", "csv", "tsv", "xml", "json"}
-MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024  # 500 MB
 FREE_VCF_MAX_BYTES = 10 * 1024 * 1024
 
 _FASTQ_SUFFIXES = (".fastq", ".fq", ".fastq.gz", ".fq.gz")
+_DNA_SUFFIXES = (".vcf", ".vcf.gz", ".bam", *_FASTQ_SUFFIXES)
 
 
 def _is_fastq_name(name: str | None) -> bool:
@@ -80,7 +78,15 @@ async def submit_sample(
     db: AsyncSession = Depends(get_db),
     token_payload: dict = Depends(get_current_patient),
 ):
+    if is_hardened(settings.environment) and not settings.case_upload_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Case intake is not enabled for this deployment.",
+        )
+
     keycloak_id = token_payload.get("sub")
+    if not isinstance(keycloak_id, str) or not keycloak_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authenticated account has no subject ID.")
 
     # Look up or create patient record
     patient = (await db.execute(
@@ -88,19 +94,37 @@ async def submit_sample(
     )).scalar_one_or_none()
 
     if not patient:
-        raise not_found_error(request, "Patient profile not found. Please complete registration.")
+        subject_hash = hmac.new(
+            settings.secret_key.encode(),
+            f"keycloak-subject:{keycloak_id}".encode(),
+            hashlib.sha256,
+        ).hexdigest()
+        patient = Patient(
+            keycloak_id=keycloak_id,
+            email_hash=subject_hash,
+            consent_research_sharing=False,
+        )
+        db.add(patient)
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            patient = (await db.execute(
+                select(Patient).where(Patient.keycloak_id == keycloak_id)
+            )).scalar_one_or_none()
+            if patient is None:
+                raise
 
-    # Validate file types with extension fallback for browsers that send generic MIME
+    # The pipeline routes by filename, so reject names it cannot process before storage.
     biopsy_ext = (biopsy_file.filename or "").split(".")[-1].lower()
-    dna_ext = (dna_file.filename or "").split(".")[-1].lower()
 
-    biopsy_ok = (biopsy_file.content_type in ALLOWED_BIOPSY_TYPES) or (biopsy_ext in ALLOWED_BIOPSY_EXT)
-    dna_ok = (dna_file.content_type in ALLOWED_DNA_TYPES) or (dna_ext in ALLOWED_DNA_EXT)
+    biopsy_ok = biopsy_ext in ALLOWED_BIOPSY_EXT
+    dna_ok = (dna_file.filename or "").lower().endswith(_DNA_SUFFIXES)
 
     if not biopsy_ok:
-        raise validation_error(request, f"Biopsy file type '{biopsy_file.content_type}' not supported.")
+        raise validation_error(request, "Biopsy filename must end in a supported report format.")
     if not dna_ok:
-        raise validation_error(request, f"DNA file type '{dna_file.content_type}' not supported.")
+        raise validation_error(request, "Genomic filename must end in VCF, FASTQ or BAM.")
 
     free_intake_error = _free_intake_error(dna_file, dna_file_r2)
     if free_intake_error:
@@ -111,11 +135,10 @@ async def submit_sample(
     # is better than accepting and ignoring it, which would look like it worked.
     dna_r2_key = None
     if dna_file_r2 is not None and dna_file_r2.filename:
-        r2_ext = (dna_file_r2.filename or "").split(".")[-1].lower()
-        r2_ok = (dna_file_r2.content_type in ALLOWED_DNA_TYPES) or (r2_ext in ALLOWED_DNA_EXT)
+        r2_ok = (dna_file_r2.filename or "").lower().endswith(_DNA_SUFFIXES)
         if not r2_ok:
             raise validation_error(
-                request, f"Mate 2 file type '{dna_file_r2.content_type}' not supported."
+                request, "Mate 2 filename must end in VCF, FASTQ or BAM."
             )
         if not _is_fastq_name(dna_file.filename) or not _is_fastq_name(dna_file_r2.filename):
             raise validation_error(
@@ -123,6 +146,20 @@ async def submit_sample(
                 "A second read file is only accepted for paired-end FASTQ. "
                 "VCF and BAM submissions carry no mate.",
             )
+
+    files = (biopsy_file, dna_file, dna_file_r2)
+    if any(file is not None and file.size is not None and file.size > MAX_FILE_SIZE_BYTES for file in files):
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="File exceeds the 500 MB upload limit.",
+        )
+
+    try:
+        validate_genomic_upload(dna_file)
+        if dna_file_r2 is not None and dna_file_r2.filename:
+            validate_genomic_upload(dna_file_r2)
+    except ValueError as exc:
+        raise validation_error(request, str(exc)) from exc
 
     # Upload to encrypted MinIO/S3 storage
     biopsy_key = await upload_encrypted_file(
@@ -232,7 +269,12 @@ async def get_submission_status(
 
     return {
         "submission_id": submission.id,
-        "status": submission.status,
+        "status": (
+            SubmissionStatus.failed
+            if submission.status == SubmissionStatus.complete
+            and not qc_allows_recommendations(submission.sample_qc)
+            else submission.status
+        ),
         "cancer_type": submission.cancer_type,
         "submitted_at": submission.submitted_at,
         "completed_at": submission.completed_at,

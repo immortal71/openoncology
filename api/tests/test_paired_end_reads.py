@@ -16,6 +16,7 @@ properties asserted are properties of the files. They are weaker than running
 the pipeline and they are what is available; the runbook in
 `docs/RUNBOOK_VARIANT_CALLING_VALIDATION.md` is where the real thing gets run.
 """
+import gzip
 import io
 import re
 from pathlib import Path
@@ -176,8 +177,8 @@ async def test_paired_fastq_upload_is_accepted_and_both_mates_stored(
         headers={"Authorization": "Bearer test-token"},
         files={
             "biopsy_file": ("biopsy.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf"),
-            "dna_file": ("s_R1.fastq.gz", io.BytesIO(b"@r1\nAC\n+\nII\n"), "application/gzip"),
-            "dna_file_r2": ("s_R2.fastq.gz", io.BytesIO(b"@r2\nGT\n+\nII\n"), "application/gzip"),
+            "dna_file": ("s_R1.fastq.gz", io.BytesIO(gzip.compress(b"@r1\nAC\n+\nII\n")), "application/gzip"),
+            "dna_file_r2": ("s_R2.fastq.gz", io.BytesIO(gzip.compress(b"@r2\nGT\n+\nII\n")), "application/gzip"),
         },
         data={"cancer_type": "Lung adenocarcinoma"},
     )
@@ -197,8 +198,8 @@ async def test_the_mate_reaches_the_worker(
         headers={"Authorization": "Bearer test-token"},
         files={
             "biopsy_file": ("biopsy.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf"),
-            "dna_file": ("s_R1.fastq.gz", io.BytesIO(b"@r1\nAC\n+\nII\n"), "application/gzip"),
-            "dna_file_r2": ("s_R2.fastq.gz", io.BytesIO(b"@r2\nGT\n+\nII\n"), "application/gzip"),
+            "dna_file": ("s_R1.fastq.gz", io.BytesIO(gzip.compress(b"@r1\nAC\n+\nII\n")), "application/gzip"),
+            "dna_file_r2": ("s_R2.fastq.gz", io.BytesIO(gzip.compress(b"@r2\nGT\n+\nII\n")), "application/gzip"),
         },
         data={"cancer_type": "Lung adenocarcinoma"},
     )
@@ -217,7 +218,7 @@ async def test_single_end_submission_still_works_and_passes_no_mate(
         headers={"Authorization": "Bearer test-token"},
         files={
             "biopsy_file": ("biopsy.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf"),
-            "dna_file": ("sample.vcf", io.BytesIO(b"##VCF"), "text/plain"),
+            "dna_file": ("sample.vcf", io.BytesIO(b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n7\t140453136\t.\tA\tT\t99\tPASS\t.\n"), "text/plain"),
         },
         data={"cancer_type": "Melanoma"},
     )

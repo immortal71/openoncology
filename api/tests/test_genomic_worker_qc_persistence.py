@@ -157,10 +157,10 @@ class TestTheWorkerPersistsTheVerdict:
             "the worker ran QC but persisted nothing — this is exactly F10, where "
             "the control ran and no reader could ever see the answer"
         )
-        assert submission.sample_qc["qc_verdict"] in {"PASS", "WARN", "FAIL"}
+        assert submission.sample_qc["qc_verdict"] == "PASS"
 
     def test_the_submission_still_advances(self, run_pipeline, tmp_path):
-        """QC is advisory: it records a verdict without derailing the analysis."""
+        """A measured clean sample can advance to research ranking."""
         submission = run_pipeline(_clean_vcf(tmp_path))
         assert submission.status == SubmissionStatus.awaiting_ai
         assert submission.vcf_s3_key == "s3/annotated.vcf"
@@ -187,6 +187,8 @@ class TestTheFFPESignalReachesTheReader:
     def test_an_ffpe_sample_is_flagged_in_the_persisted_row(self, run_pipeline, tmp_path):
         submission = run_pipeline(_ffpe_vcf(tmp_path))
         assert submission.sample_qc["ffpe_suspected"] is True
+        assert submission.status == SubmissionStatus.failed
+        assert submission.ai_job_id is None
 
     def test_clean_and_ffpe_submissions_do_not_persist_identically(self, run_pipeline, tmp_path):
         clean = run_pipeline(_clean_vcf(tmp_path), submission_id="sub-clean")
@@ -215,9 +217,8 @@ class TestFailureNeverReadsAsAPass:
         submission = run_pipeline(_clean_vcf(tmp_path))
 
         assert submission.sample_qc is None
-        assert submission.status == SubmissionStatus.awaiting_ai, (
-            "QC is advisory — a QC failure must not discard a real analysis"
-        )
+        assert submission.status == SubmissionStatus.failed
+        assert submission.ai_job_id is None
 
     def test_a_null_column_reports_as_not_assessed(self, run_pipeline, monkeypatch, tmp_path):
         def _boom(_path):
@@ -230,3 +231,26 @@ class TestFailureNeverReadsAsAPass:
         assert payload["qc_verdict"] == "NOT_ASSESSED"
         assert payload["assessed"] is False
         assert payload["qc_verdict"] != "PASS"
+
+
+class TestIndeterminateInputWithholdsRanking:
+    def test_empty_call_set_has_a_terminal_state(self, run_pipeline, tmp_path):
+        submission = run_pipeline(_write_vcf(tmp_path, ""))
+        assert submission.sample_qc["qc_verdict"] == "INDETERMINATE"
+        assert submission.status == SubmissionStatus.failed
+        assert submission.ai_job_id is None
+        assert any("No variants" in reason for reason in submission.sample_qc["warnings"])
+
+    def test_no_depth_is_not_a_pass(self, run_pipeline, tmp_path):
+        vcf = _write_vcf(tmp_path, "1\t1000\t.\tA\tG\t99\tPASS\t.\tGT\t0/1\n")
+        submission = run_pipeline(vcf)
+        assert submission.sample_qc["qc_verdict"] == "INDETERMINATE"
+        assert submission.status == SubmissionStatus.failed
+        assert submission.ai_job_id is None
+
+    def test_no_interpretable_mutation_is_terminal(self, run_pipeline, tmp_path):
+        vcf = _write_vcf(tmp_path, "1\t1000\t.\tA\t\t99\tPASS\t.\tGT:AD\t0/1:100,100\n")
+        submission = run_pipeline(vcf)
+        assert submission.sample_qc["qc_verdict"] == "INDETERMINATE"
+        assert submission.status == SubmissionStatus.failed
+        assert submission.ai_job_id is None

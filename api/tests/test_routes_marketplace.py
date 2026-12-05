@@ -656,6 +656,21 @@ class TestDiscoveryBrief:
 # ── GET /api/marketplace/custom-drug-report/{result_id} ──────────────────────
 
 class TestCustomDrugReport:
+    async def test_failed_qc_cannot_generate_discovery_report(
+        self, client: AsyncClient, db_session, seeded_submission
+    ):
+        from models.result import Result
+        from sqlalchemy import select
+
+        seeded_submission.sample_qc = {"qc_verdict": "FAIL", "warnings": ["Unreliable sample"]}
+        await db_session.commit()
+        result_id = await db_session.scalar(
+            select(Result.id).where(Result.submission_id == seeded_submission.id)
+        )
+
+        resp = await client.get(f"/api/marketplace/custom-drug-report/{result_id}")
+        assert resp.status_code == 409
+
     async def test_valid_result_returns_report(
         self, client: AsyncClient, db_session, seeded_patient
     ):

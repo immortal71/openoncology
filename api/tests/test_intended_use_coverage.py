@@ -24,6 +24,7 @@ pipeline finished.
 from __future__ import annotations
 
 import pytest
+from datetime import UTC, datetime
 
 from services.fhir_export import build_diagnostic_report, build_observation, _map_status
 from services.intended_use import (
@@ -49,6 +50,8 @@ class _Result:
     plain_language_summary = "A change was found in the EGFR gene."
     report_pdf_s3_key = None
     oncologist_reviewed = False
+    oncologist_approved = None
+    oncologist_reviewed_at = None
     ranked_candidates = []
     evidence_provenance = None
     algorithm_version = "v1"
@@ -78,6 +81,8 @@ class _Mutation:
 def _report(reviewed: bool = False) -> dict:
     result = _Result()
     result.oncologist_reviewed = reviewed
+    result.oncologist_approved = True if reviewed else None
+    result.oncologist_reviewed_at = datetime.now(UTC) if reviewed else None
     return build_diagnostic_report(
         submission=_Submission(),
         result=result,
@@ -134,6 +139,20 @@ def test_unreviewed_report_is_preliminary_not_final():
 
 def test_reviewed_report_becomes_final():
     assert _report(reviewed=True)["status"] == "final"
+
+
+def test_flagged_or_legacy_review_cannot_make_fhir_report_final():
+    for decision in (False, None):
+        result = _Result()
+        result.oncologist_reviewed = True
+        result.oncologist_approved = decision
+        result.oncologist_reviewed_at = datetime.now(UTC) if decision is False else None
+        report = build_diagnostic_report(
+            submission=_Submission(), result=result, mutations=[_Mutation()],
+            patient_id_fhir="Patient/p-1",
+        )
+        assert report["status"] == "preliminary"
+        assert "unreviewed" in [tag["code"] for tag in report["meta"]["tag"]]
 
 
 def test_unreviewed_report_is_tagged_unreviewed():
@@ -249,6 +268,8 @@ class _OrmMutation(_Mutation):
 def _orm_report(reviewed: bool = False) -> dict:
     result = _Result()
     result.oncologist_reviewed = reviewed
+    result.oncologist_approved = True if reviewed else None
+    result.oncologist_reviewed_at = datetime.now(UTC) if reviewed else None
     return build_diagnostic_report(
         submission=_OrmSubmission(),
         result=result,

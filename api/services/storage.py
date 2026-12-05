@@ -3,6 +3,7 @@ Storage service — encrypted file upload/download via MinIO (S3-compatible).
 All patient genomic files are stored with AES-256 server-side encryption.
 """
 import socket
+import shutil
 import uuid
 from pathlib import Path
 from urllib.parse import urlparse
@@ -15,6 +16,8 @@ from fastapi import UploadFile, HTTPException, status
 from config import settings
 
 _s3_client = None
+MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 
 def _minio_reachable(endpoint: str) -> bool:
@@ -76,30 +79,46 @@ async def upload_encrypted_file(
     Returns the S3 object key.
     The key path never contains patient PII — only the anonymized patient UUID.
     """
+    filename = (file.filename or "").lower()
     ext = ""
-    if file.filename and "." in file.filename:
-        ext = "." + file.filename.rsplit(".", 1)[-1].lower()
+    for suffix in (".vcf.gz", ".fastq.gz", ".fq.gz"):
+        if filename.endswith(suffix):
+            ext = suffix
+            break
+    if not ext and "." in filename:
+        ext = "." + filename.rsplit(".", 1)[-1]
 
     key = f"{patient_id}/{file_type}/{uuid.uuid4()}{ext}"
 
-    content = await file.read()
+    total = 0
+    while chunk := await file.read(_UPLOAD_CHUNK_BYTES):
+        total += len(chunk)
+        if total > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="File exceeds the 500 MB upload limit.",
+            )
+    await file.seek(0)
 
     if _use_local_storage():
         path = _local_root() / settings.bucket_raw / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
+        with path.open("wb") as destination:
+            shutil.copyfileobj(file.file, destination)
         return key
 
     bucket = settings.bucket_raw
     _ensure_bucket(bucket)
 
     try:
-        _get_s3().put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=content,
-            ServerSideEncryption="AES256",
-            ContentType=file.content_type or "application/octet-stream",
+        _get_s3().upload_fileobj(
+            file.file,
+            bucket,
+            key,
+            ExtraArgs={
+                "ServerSideEncryption": "AES256",
+                "ContentType": file.content_type or "application/octet-stream",
+            },
         )
     except ClientError as exc:
         raise HTTPException(

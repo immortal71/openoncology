@@ -19,6 +19,7 @@ from models.bid import DrugRequest, PharmaBid, BidStatus, DiscoveryStatus
 from models.result import Result
 from models.submission import Submission
 from services.drug_discovery import build_custom_discovery_brief
+from services.sample_qc import qc_allows_recommendations
 from routes.auth import get_current_patient
 from workers.custom_drug_worker import build_custom_drug_brief
 from utils.http import bad_request_error, forbidden_error, not_found_error
@@ -52,6 +53,11 @@ async def _get_patient_result_context(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Result not found.")
 
     result, submission, patient = row
+    if not qc_allows_recommendations(submission.sample_qc):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Quality control did not permit use of this result for discovery.",
+        )
     return result, submission, patient
 
 

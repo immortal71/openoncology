@@ -57,6 +57,20 @@ def _oncologist_override():
     return _override
 
 
+async def _seed_oncologist(db_session, *, verified=True, keycloak_id="test-user-123"):
+    from models.oncologist import Oncologist
+
+    clinician = Oncologist(
+        keycloak_id=keycloak_id,
+        name="Dr Test",
+        verified=verified,
+    )
+    db_session.add(clinician)
+    await db_session.commit()
+    await db_session.refresh(clinician)
+    return clinician
+
+
 # ── Pharma Admin: POST /api/pharma/apply ─────────────────────────────────────
 
 class TestPharmaApply:
@@ -341,6 +355,7 @@ class TestOncologistPending:
         self, client: AsyncClient, db_session, seeded_patient
     ):
         app.dependency_overrides[get_current_patient] = _oncologist_override()
+        clinician = await _seed_oncologist(db_session)
         from models.submission import Submission, SubmissionStatus
         from models.result import Result
 
@@ -354,6 +369,7 @@ class TestOncologistPending:
 
         result = Result(
             submission_id=sub.id,
+            oncologist_id=clinician.id,
             has_targetable_mutation=False,
             oncologist_reviewed=False,
         )
@@ -371,6 +387,7 @@ class TestOncologistPending:
         self, client: AsyncClient, db_session, seeded_patient
     ):
         app.dependency_overrides[get_current_patient] = _oncologist_override()
+        clinician = await _seed_oncologist(db_session)
         from models.submission import Submission, SubmissionStatus
         from models.result import Result
 
@@ -384,6 +401,7 @@ class TestOncologistPending:
 
         result = Result(
             submission_id=sub.id,
+            oncologist_id=clinician.id,
             has_targetable_mutation=False,
             oncologist_reviewed=True,  # already reviewed
         )
@@ -395,8 +413,9 @@ class TestOncologistPending:
         assert resp.status_code == 200
         assert len(resp.json()) == 0
 
-    async def test_empty_returns_empty_list(self, client: AsyncClient):
+    async def test_empty_returns_empty_list(self, client: AsyncClient, db_session):
         app.dependency_overrides[get_current_patient] = _oncologist_override()
+        await _seed_oncologist(db_session)
         resp = await client.get("/api/oncologist/pending", headers=AUTH)
         app.dependency_overrides.pop(get_current_patient, None)
         assert resp.status_code == 200
@@ -418,6 +437,7 @@ class TestOncologistReview:
         self, client: AsyncClient, db_session, seeded_patient
     ):
         app.dependency_overrides[get_current_patient] = _oncologist_override()
+        clinician = await _seed_oncologist(db_session)
         from models.submission import Submission, SubmissionStatus
         from models.result import Result
 
@@ -431,6 +451,7 @@ class TestOncologistReview:
 
         result = Result(
             submission_id=sub.id,
+            oncologist_id=clinician.id,
             has_targetable_mutation=True,
             target_gene="BRCA1",
             oncologist_reviewed=False,
@@ -449,9 +470,15 @@ class TestOncologistReview:
         )
         app.dependency_overrides.pop(get_current_patient, None)
         assert resp.status_code == 200
+        await db_session.refresh(result)
+        assert result.oncologist_id == clinician.id
+        assert result.oncologist_reviewed is True
+        assert result.oncologist_approved is True
+        assert result.oncologist_reviewed_at is not None
 
-    async def test_nonexistent_submission_returns_404(self, client: AsyncClient):
+    async def test_nonexistent_submission_returns_404(self, client: AsyncClient, db_session):
         app.dependency_overrides[get_current_patient] = _oncologist_override()
+        await _seed_oncologist(db_session)
         resp = await client.post(
             "/api/oncologist/review",
             json={"submission_id": "no-such-id", "approved": False, "notes": ""},

@@ -157,6 +157,7 @@ class SampleQCOut(BaseModel):
     ffpe_score: Optional[float] = None
     ffpe_confidence: Optional[str] = None
     coverage_adequacy: Optional[str] = None
+    coverage_scope: Optional[str] = None
 
 
 class EvidenceProvenanceOut(BaseModel):
@@ -221,6 +222,8 @@ class ResultsResponse(BaseModel):
     cosmic_sample_count: Optional[str] = None
     oncologist_reviewed: bool = False
     oncologist_notes: Optional[str] = None
+    oncologist_approved: Optional[bool] = None
+    oncologist_reviewed_at: Optional[datetime] = None
     custom_drug_possible: bool = False
     custom_drug_reason: Optional[str] = None
     oncologist_report: Optional[OncologistReportOut] = None
@@ -230,7 +233,8 @@ class ResultsResponse(BaseModel):
     mutational_signature: Optional[MutationalSignatureOut] = None
     combination_therapy: list[CombinationSuggestionOut] = Field(default_factory=list)
     # Which end state the analysis reached: no_mutations_detected,
-    # no_targetable_mutation, no_approved_therapy_found, candidates_available.
+    # no_targetable_mutation, no_approved_therapy_found, candidates_available,
+    # or withheld_qc.
     # Distinguishes "we looked and found nothing" from "we never looked".
     recommendation_state: Optional[str] = None
     excluded_candidates: list[ExcludedCandidateOut] = Field(default_factory=list)

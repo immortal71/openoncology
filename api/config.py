@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./openoncology_dev.db"
     bootstrap_schema_in_dev: bool = True
     local_dev_seed_data: bool = True
+    case_upload_enabled: bool = False
 
     # Redis / Celery
     redis_url: str = "redis://localhost:6379/0"

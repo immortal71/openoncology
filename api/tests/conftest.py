@@ -145,6 +145,7 @@ async def seeded_submission(db_session, seeded_patient):
         patient_id=seeded_patient.id,
         cancer_type="Lung adenocarcinoma",
         status=SubmissionStatus.complete,
+        sample_qc={"qc_verdict": "PASS", "warnings": []},
     )
     db_session.add(submission)
     await db_session.flush()

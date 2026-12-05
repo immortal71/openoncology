@@ -19,6 +19,7 @@ from workers import celery_app
 from workers._failure import (
     ANALYSIS_FAILURE_REASON,
     GENOMIC_FAILURE_REASON,
+    QC_WITHHELD_REASON,
     STALE_FAILURE_REASON,
     is_final_attempt,
     mark_submission_failed,
@@ -58,7 +59,7 @@ def run_genomic_pipeline(
     from workers._db_sync import get_sync_session
     from models.submission import Submission, SubmissionStatus
     from models.mutation import Mutation, MutationClassification, OncoKBLevel
-    from services.sample_qc import sample_qc_to_report_dict
+    from services.sample_qc import qc_allows_recommendations, sample_qc_to_report_dict
 
     logger.info(f"[genomic] Starting pipeline for submission {submission_id}")
 
@@ -105,6 +106,11 @@ def run_genomic_pipeline(
             # a clean one. The verdict is persisted on the submission so it
             # reaches the oncologist report rather than living only in logs.
             qc_report = _run_sample_qc_checkpoint(vcf_path, submission_id)
+            if qc_report is not None and not mutations_data:
+                qc_report.verdict = "INDETERMINATE"
+                qc_report.verdict_reasons.append(
+                    "No interpretable mutation was produced from the annotated VCF."
+                )
 
             # 4. Upload annotated VCF back to MinIO
             vcf_s3_key = _upload_vcf_to_minio(vcf_path, patient_id, submission_id)
@@ -130,7 +136,6 @@ def run_genomic_pipeline(
                     db.add(mutation)
 
                 submission = db.get(Submission, submission_id)
-                submission.status = SubmissionStatus.awaiting_ai
                 submission.vcf_s3_key = vcf_s3_key
                 if qc_report is not None:
                     qc_dict = sample_qc_to_report_dict(qc_report)
@@ -145,7 +150,20 @@ def run_genomic_pipeline(
                         "warnings": [PREANNOTATED_NOTICE],
                         "annotation_source": "submitted_vcf_not_reannotated",
                     }
+                if qc_allows_recommendations(submission.sample_qc):
+                    submission.status = SubmissionStatus.awaiting_ai
+                else:
+                    submission.status = SubmissionStatus.failed
+                    submission.failure_reason = QC_WITHHELD_REASON
                 db.commit()
+
+                if submission.status == SubmissionStatus.failed:
+                    logger.warning(
+                        "[genomic] Ranking withheld for %s: sample QC was %s",
+                        submission_id,
+                        submission.sample_qc.get("qc_verdict") if submission.sample_qc else "NOT_ASSESSED",
+                    )
+                    return
 
     except Exception as exc:
         logger.error(f"[genomic] Pipeline failed for {submission_id}: {exc}")
@@ -334,19 +352,18 @@ def _passthrough_preannotated_vcf(dna_file: str, workdir: str) -> str:
 
 
 def _run_sample_qc_checkpoint(vcf_path: str, submission_id: str) -> "object | None":
-    """Run sample QC and record the verdict. Never fails the submission.
+    """Run sample QC and record the verdict for the ranking gate.
 
-    QC is advisory here. A FAIL verdict means the sample looks unreliable, most
-    often a high-confidence FFPE deamination signal, and that has to be visible
-    to whoever reads the result. Raising instead would discard a real analysis
-    over a quality signal, so this logs at the severity the verdict warrants and
-    returns the report for callers that want it.
+    A FAIL verdict means the sample looks unreliable, most often a
+    high-confidence FFPE deamination signal. Return the report so the caller
+    persists the reason and withholds ranking. An exception returns None, which
+    also withholds ranking rather than treating a missing check as a pass.
     """
     try:
         from services.sample_qc import run_sample_qc
 
         report = run_sample_qc(vcf_path)
-    except Exception as exc:  # QC must never take down the analysis
+    except Exception as exc:
         logger.warning("[genomic] sample QC did not run for %s: %s", submission_id, exc)
         return None
 

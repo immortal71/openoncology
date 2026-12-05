@@ -157,6 +157,9 @@ def test_an_inline_ai_failure_is_not_retried_or_overwritten_by_the_genomic_stage
     monkeypatch.setattr(genomic_worker, "_download_from_minio", lambda *a, **k: str(tmp_path / "in.vcf"))
     monkeypatch.setattr(genomic_worker, "_run_nextflow_pipeline", lambda *a, **k: str(vcf))
     monkeypatch.setattr(genomic_worker, "_upload_vcf_to_minio", lambda *a, **k: "s3/annotated.vcf")
+    # The empty call set would be withheld by QC before the AI stage; this test
+    # is about what happens once the AI stage runs.
+    monkeypatch.setattr("services.sample_qc.qc_allows_recommendations", lambda _qc: True)
 
     def _inline_ai_failure(*_a, **_k):
         failure.mark_submission_failed("sub-1", failure.ANALYSIS_FAILURE_REASON)
@@ -417,7 +420,13 @@ async def test_a_pipeline_that_raises_during_submit_returns_the_failed_submissio
         data={"cancer_type": "Lung Adenocarcinoma"},
         files={
             "biopsy_file": ("biopsy.pdf", b"%PDF-1.4", "application/pdf"),
-            "dna_file": ("sample.vcf", b"##fileformat=VCFv4.2\n", "text/plain"),
+            "dna_file": (
+                "sample.vcf",
+                b"##fileformat=VCFv4.2\n"
+                b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+                b"chr12\t25245350\t.\tC\tA\t50\tPASS\t.\n",
+                "text/plain",
+            ),
         },
     )
     assert resp.status_code == 202
