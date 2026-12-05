@@ -25,6 +25,10 @@ class SubmissionStatusOut(BaseModel):
     cancer_type: Optional[str] = None
     submitted_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    progress_pct: Optional[int] = None
+    # Only set when status is "failed". A fixed user-facing sentence from
+    # workers/_failure.py, never exception text.
+    failure_reason: Optional[str] = None
 
 
 class MutationOut(BaseModel):

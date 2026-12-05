@@ -25,3 +25,26 @@ export function normalizeStatus(raw: string | null | undefined): SubmissionStatu
   if (!raw) return "unknown";
   return ALIASES[raw.trim().toLowerCase()] ?? "unknown";
 }
+
+export const DEFAULT_FAILURE_MESSAGE =
+  "The analysis stopped before it finished. Check the file formats and submit the sample again.";
+
+export type StatusPollOutcome =
+  | { kind: "complete" }
+  | { kind: "failed"; message: string }
+  | { kind: "pending"; status: SubmissionStatus };
+
+/**
+ * What the progress page does with one status response. A failed submission is
+ * terminal: polling stops and the worker's reason is shown, or a generic one
+ * when the submission failed before reasons were recorded.
+ */
+export function statusPollOutcome(res: { status?: string | null; failure_reason?: string | null }): StatusPollOutcome {
+  const status = normalizeStatus(res.status);
+  if (status === "complete") return { kind: "complete" };
+  if (status === "failed") {
+    const reason = res.failure_reason?.trim();
+    return { kind: "failed", message: reason || DEFAULT_FAILURE_MESSAGE };
+  }
+  return { kind: "pending", status };
+}

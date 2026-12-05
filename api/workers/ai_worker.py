@@ -33,6 +33,11 @@ if TYPE_CHECKING:
     from models.mutation import EvidenceLookupStatus, OncoKBLevel
 
 from workers import celery_app
+from workers._failure import (
+    ANALYSIS_FAILURE_REASON,
+    is_final_attempt,
+    mark_submission_failed,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -454,18 +459,32 @@ def run_ai_analysis(
             submission.completed_at = datetime.now(UTC).replace(tzinfo=None)
             db.commit()
 
-        # Step 6: Notify patient
-        from workers.notify_worker import notify_results_ready
-        notify_results_ready.apply_async(
-            args=[submission_id, patient_id],
-            queue="notify",
-        )
-
         logger.info(f"[ai] Analysis complete for {submission_id}")
 
     except Exception as exc:
         logger.error(f"[ai] Analysis failed for {submission_id}: {exc}")
+        # Without this a crashed analysis left the submission in awaiting_ai and
+        # the progress page polled it forever. Only the last attempt marks it,
+        # so a retry still to come is not reported as the end of the job.
+        if is_final_attempt(self):
+            mark_submission_failed(submission_id, ANALYSIS_FAILURE_REASON)
         raise self.retry(exc=exc)
+
+    # Step 6: Notify patient. Outside the try above: by now the results are
+    # stored and the submission is complete, so a failed email must not rerun
+    # the analysis or mark readable results as failed. In inline mode the
+    # notify task runs inside this call and its failure surfaces here.
+    from workers.notify_worker import notify_results_ready
+    try:
+        notify_results_ready.apply_async(
+            args=[submission_id, patient_id],
+            queue="notify",
+        )
+    except Exception as exc:
+        logger.error(
+            "[ai] Results notification failed for %s: %s",
+            submission_id, type(exc).__name__,
+        )
 
 
 def _capture_algorithm_version() -> dict | None:

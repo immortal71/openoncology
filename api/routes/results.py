@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from database import get_db
-from models.submission import Submission
+from models.submission import Submission, SubmissionStatus
 from models.patient import Patient
 from models.result import Result
 from routes.auth import get_current_patient
@@ -58,6 +58,14 @@ async def get_results(
 
     if not submission:
         raise not_found_error(request, "Submission not found.")
+
+    if submission.status == SubmissionStatus.failed:
+        return {
+            "submission_id": submission_id,
+            "status": submission.status,
+            "message": submission.failure_reason
+            or "The analysis stopped before it finished. Please submit the sample again.",
+        }
 
     if submission.status.value not in ("complete",):
         return {
