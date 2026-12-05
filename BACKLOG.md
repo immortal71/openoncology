@@ -527,6 +527,13 @@ The scientific owner should decide what the ranking run can persist for each can
 
 ## Done
 
+### December backend hardening landed on main (2026-12-05)
+- The QC interlock, intake prefix validation, oncologist review integrity, marketplace subject binding and Render URL handling had existed only as uncommitted changes on `redesign/phase-0`. Ported to main as `092093e` (marketplace privacy as `26e7fbf`, dashboard failure visibility as `8348bd0`).
+- Migrations on main: `0020` pharma subject binding, `0021` oncologist review decision. The local `redesign/phase-0` copies (`0020_oncologist_review_decision.py`, `0021_pharma_subject_binding.py`) are superseded; take main's `api/` before committing anything from that checkout.
+- A QC-withheld submission now records the fixed QC reason; a specific stage failure reason still wins in the results route.
+- Verified locally: API suite 1544 passed, 3 skipped, 2 expected failures; AI suite 42; migration chain single head; ruff clean. Not verified: real workers, Keycloak, or a deployed stack. OO-41 (assay QC criteria), OO-42 (sign-off semantics) and OO-45 (pharma consent) remain human decisions.
+
+
 ### OO-19: Deployed image tags pinned
 - Staging pins `sha-770ce3f` for api and web; production pins release `v0.1.0`, the first `v*` tag, cut on main at `c2db775` on 2026-12-05. Workers and beat reuse the api image, so they follow it. Both tags were confirmed on GHCR before pinning.
 - CI had only run on branch pushes, so `publish-images` could never emit a `v*` image; it now also runs on `v*.*.*` tags.
