@@ -480,6 +480,7 @@ The scientific owner should decide what the ranking run can persist for each can
   - Not done: a token that is set but failing (`unavailable`) still gets no fallback, so a network outage stays visible as a failed lookup rather than quietly switching source. Migration 0018 was not run against Postgres locally (no Postgres here); CI's `alembic upgrade head` on postgres:16 is its first real run.
 
 ### OO-29: A MSK-CHORD benchmark that can actually measure mutation matching
+- **Replacement protocol (2026-12-05):** [production-path benchmark design](docs/MSK_CHORD_PRODUCTION_BENCHMARK_PROTOCOL.md). It specifies label-blind whole-profile inputs, a frozen prediction file, separate scoring, denominators and an independent VCF-path evaluation. This is a proposal; no replacement result has been run.
 - **Why**: The 69-patient TCGA pilot cannot measure a mutation ranker: most patients received chemotherapy chosen by cancer type, and 45 of 69 had kidney cancer treated without genomic guidance. MSK-CHORD (Nature 2024) has 24,950 patients with IMPACT panel data, treatment timelines, and modern targeted-drug use. This replaces the pilot as the mutation-matching benchmark.
 - **Done (2026-10-26), on branch `fix/oo-29-mskchord-benchmark`, not merged**:
   - `scripts/mskchord/fetch_mskchord.py` pulls the 5,377 MSK-CHORD patients who received a targeted therapy, plus their mutations and discrete CNAs for 56 actionable genes, via the cBioPortal API and the datahub timeline tables.
