@@ -173,6 +173,24 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 			<h1 className="text-xl font-semibold">{qcWithheld ? "Ranking withheld after quality check" : "Analysis failed"}</h1>
 			<p className="mt-2 text-sm">{data.message || "No result was produced for this submission."}</p>
 			{qcWithheld && <div className="mt-6"><SampleQCCard qc={data.sample_qc as SampleQC} /></div>}
+			<section className="mt-6 text-sm" aria-label="What to do next">
+				<h2 className="font-semibold">What you can do next</h2>
+				<ul className="mt-2 list-disc space-y-1 pl-5">
+					{qcWithheld ? (
+						<>
+							<li>Read the quality warnings above. They say why this sample was not cleared for ranking.</li>
+							<li>Submit a VCF from a sample with higher depth, or one already annotated with gene and protein change fields.</li>
+							<li>Send the warnings to your study contact so they can review the sample with the molecular team.</li>
+						</>
+					) : (
+						<>
+							<li>Check that the file is a valid VCF with a header line and at least one variant.</li>
+							<li>Use a pre-annotated VCF with GENE, HGVS_C and HGVS_P fields, then submit again.</li>
+							<li>If it fails again, send your study contact this submission ID: {params.id}</li>
+						</>
+					)}
+				</ul>
+			</section>
 			<Link href="/submit" className="mt-6 inline-block underline">Return to submission</Link>
 		</main>;
 	}
