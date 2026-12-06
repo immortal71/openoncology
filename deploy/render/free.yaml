@@ -62,6 +62,8 @@ services:
         value: local
       - key: ALLOW_PREANNOTATED_VCF
         value: "true"
+      - key: CASE_UPLOAD_ENABLED
+        value: "true"
       - key: CORS_ALLOW_ORIGINS
         value: '["https://www.oncopurpose.com","https://oncopurpose.com"]'
       - key: DATABASE_URL
