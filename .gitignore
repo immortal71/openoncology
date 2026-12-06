@@ -121,3 +121,6 @@ validation_results/cache/
 
 .claude/
 loop.ps1
+
+# Laptop worker secrets
+deploy/laptop/worker.env

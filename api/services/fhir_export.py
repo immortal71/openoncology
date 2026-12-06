@@ -74,7 +74,11 @@ def build_diagnostic_report(
     else:
         issued_str = str(issued)
 
-    clinician_reviewed = bool(getattr(result, "oncologist_reviewed", False)) if result else False
+    clinician_reviewed = bool(
+        result and getattr(result, "oncologist_reviewed", False)
+        and getattr(result, "oncologist_approved", None) is True
+        and getattr(result, "oncologist_reviewed_at", None) is not None
+    )
     status = _map_status(_enum_value(getattr(submission, "status", None), "unknown"), clinician_reviewed)
 
     observation_refs = [

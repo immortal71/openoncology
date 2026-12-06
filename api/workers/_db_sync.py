@@ -8,14 +8,9 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 
-from config import settings
+from config import settings, sync_database_url
 
-# Convert async URL to sync for Celery workers
-_sync_url = settings.database_url
-if "+asyncpg" in _sync_url:
-    _sync_url = _sync_url.replace("+asyncpg", "+psycopg2")
-elif "+aiosqlite" in _sync_url:
-    _sync_url = _sync_url.replace("+aiosqlite", "")
+_sync_url = sync_database_url(settings.database_url)
 
 _engine_kwargs = {"pool_pre_ping": True}
 if _sync_url.startswith("sqlite:"):

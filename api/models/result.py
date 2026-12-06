@@ -70,6 +70,9 @@ class Result(Base):
     oncologist_reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
     oncologist_id: Mapped[str] = mapped_column(ForeignKey("oncologists.id"), nullable=True)
     oncologist_notes: Mapped[str] = mapped_column(Text, nullable=True)
+    oncologist_assigned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    oncologist_approved: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    oncologist_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None))
 

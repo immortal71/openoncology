@@ -336,6 +336,7 @@ def generate_oncologist_report(
             "hgvs_notation": m.get("hgvs_notation") or m.get("hgvs"),
             "mutation_type": m.get("mutation_type"),
             "vaf": m.get("vaf"),
+            "depth": m.get("depth"),
             "classification": m.get("classification"),
             "oncokb_level": m.get("oncokb_level"),
             "alphamissense_score": m.get("alphamissense_score"),

@@ -19,6 +19,7 @@ from models.bid import DrugRequest, PharmaBid, BidStatus, DiscoveryStatus
 from models.result import Result
 from models.submission import Submission
 from services.drug_discovery import build_custom_discovery_brief
+from services.sample_qc import qc_allows_recommendations
 from routes.auth import get_current_patient
 from workers.custom_drug_worker import build_custom_drug_brief
 from utils.http import bad_request_error, forbidden_error, not_found_error
@@ -52,6 +53,11 @@ async def _get_patient_result_context(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Result not found.")
 
     result, submission, patient = row
+    if not qc_allows_recommendations(submission.sample_qc):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Quality control did not permit use of this result for discovery.",
+        )
     return result, submission, patient
 
 
@@ -449,6 +455,9 @@ async def create_drug_request(
     if not patient:
         raise not_found_error(request, "Patient not found.")
 
+    if req.result_id:
+        await _get_patient_result_context(req.result_id, keycloak_id, db)
+
     drug_request = DrugRequest(
         patient_id=patient.id,
         result_id=req.result_id,
@@ -468,11 +477,27 @@ async def create_drug_request(
 async def list_drug_requests(
     request: Request,
     db: AsyncSession = Depends(get_db),
+    token_payload: dict = Depends(get_current_patient),
 ):
-    """Public listing of open drug synthesis requests for pharma companies to bid on."""
-    requests = (await db.execute(
-        select(DrugRequest).where(DrugRequest.is_open == True)  # noqa: E712
-    )).scalars().all()
+    """List a patient's open requests or those available to verified pharma."""
+    subject = token_payload.get("sub")
+    verified_pharma_id = None
+    if isinstance(subject, str) and subject:
+        verified_pharma_id = await db.scalar(
+            select(PharmaCompany.id).where(
+                PharmaCompany.keycloak_id == subject,
+                PharmaCompany.verified.is_(True),
+            )
+        )
+    query = select(DrugRequest).where(DrugRequest.is_open.is_(True))
+    if not verified_pharma_id:
+        patient_id = await db.scalar(
+            select(Patient.id).where(Patient.keycloak_id == token_payload.get("sub"))
+        )
+        if not patient_id:
+            return {"requests": []}
+        query = query.where(DrugRequest.patient_id == patient_id)
+    requests = (await db.execute(query)).scalars().all()
     return {
         "requests": [
             {
@@ -508,10 +533,8 @@ async def get_drug_request_detail(
     published every open request id, so a diagnosis and a genomic profile were
     readable by anyone who walked the list. See risk_analysis.md F14.
 
-    Still coarse: any authenticated principal can read any drug request. Scoping
-    it to the owning patient plus bidding companies needs a pharma role, which
-    the realm does not currently define, so that narrowing is recorded as
-    residual risk rather than guessed at here.
+    The owner and verified pharma companies may inspect a request. Other
+    authenticated users receive the same response as a missing request.
     """
 
     req = (await db.execute(
@@ -521,12 +544,35 @@ async def get_drug_request_detail(
     if not req:
         raise not_found_error(request, "Drug request not found.")
 
+    owner_id = await db.scalar(
+        select(Patient.id).where(
+            Patient.id == req.patient_id,
+            Patient.keycloak_id == token_payload.get("sub"),
+        )
+    )
+    if not owner_id:
+        subject = token_payload.get("sub")
+        verified_pharma_id = None
+        if isinstance(subject, str) and subject:
+            verified_pharma_id = await db.scalar(
+                select(PharmaCompany.id).where(
+                    PharmaCompany.keycloak_id == subject,
+                    PharmaCompany.verified.is_(True),
+                )
+            )
+        if not verified_pharma_id:
+            raise not_found_error(request, "Drug request not found.")
+
     result = None
     submission = None
     if req.result_id:
         result = (await db.execute(
-            select(Result).where(Result.id == req.result_id)
+            select(Result)
+            .join(Submission, Submission.id == Result.submission_id)
+            .where(Result.id == req.result_id, Submission.patient_id == req.patient_id)
         )).scalar_one_or_none()
+        if not result:
+            raise not_found_error(request, "Drug request not found.")
     if result:
         submission = (await db.execute(
             select(Submission).where(Submission.id == result.submission_id)
@@ -544,7 +590,7 @@ async def get_drug_request_detail(
             "target_gene": target_gene,
             "cancer_type": cancer_type,
             "stage": 2,
-            "message": req.discovery_error or "Custom discovery failed.",
+            "message": "Custom discovery failed. Our team has been notified; you can submit a new request.",
         }
 
     if req.discovery_status != DiscoveryStatus.complete:
@@ -664,9 +710,12 @@ async def submit_bid(
     The pharma company must be verified and have a linked Stripe account.
     Auth token must belong to the pharma admin account.
     """
+    subject = token_payload.get("sub")
+    if not isinstance(subject, str) or not subject:
+        raise forbidden_error(request, "Only verified pharma companies can submit bids.")
     pharma = (await db.execute(
         select(PharmaCompany).where(
-            PharmaCompany.contact_email == token_payload.get("email"),
+            PharmaCompany.keycloak_id == subject,
             PharmaCompany.verified == True,  # noqa: E712
         )
     )).scalar_one_or_none()

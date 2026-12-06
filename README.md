@@ -4,7 +4,7 @@ Open-source drug evidence matching for sequencing labs and oncologists.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/immortal71/openoncology/ci.yml?branch=main&style=flat&label=CI)](https://github.com/immortal71/openoncology/actions/workflows/ci.yml) ![Backend coverage >= 52%](https://img.shields.io/badge/coverage-%E2%89%A552%25-0F6E56?style=flat) [![MIT License](https://img.shields.io/badge/License-MIT-0F6E56?style=flat)](https://github.com/immortal71/openoncology/blob/main/LICENSE)
 
-[Explore cases](https://immortal71.github.io/openoncology/) · [Documentation](docs/README.md) · [Papers](#papers) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
+[Open the site](https://oncopurpose.com) · [Benchmark cases](https://immortal71.github.io/openoncology/) · [Documentation](docs/README.md) · [Papers](#papers) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
 
 ![Presentation mockup showing Rank 1, Rank 2 and Rank 3, source annotations and evidence review](docs/assets/showcase-demo.gif)
 

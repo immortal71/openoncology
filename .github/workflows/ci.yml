@@ -3,6 +3,10 @@ name: CI
 on:
   push:
     branches: [main, develop]
+    # Release tags must run the pipeline too: publish-images emits the `v*` image
+    # tag only on a tag push, and production pins that tag (OO-19). Without this
+    # trigger a release image could never exist.
+    tags: ['v*.*.*']
   # No base-branch filter on pull_request. With `branches: [main]` a PR opened
   # against another topic branch ran nothing at all: not tests, not lint, not the
   # migration gate. That is the normal shape of a stacked PR, where the second

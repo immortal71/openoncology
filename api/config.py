@@ -1,3 +1,6 @@
+import re
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,6 +24,46 @@ def is_hardened(environment: str) -> bool:
     return (environment or "").strip().lower() not in _RELAXED_ENVIRONMENTS
 
 
+def _libpq_query_to_asyncpg(url: str) -> str:
+    """
+    Neon and Supabase hand out URLs ending in `?sslmode=require`, and Neon adds
+    `&channel_binding=require`. asyncpg rejects both as unknown keyword
+    arguments, so every connection fails. asyncpg's `ssl` takes the same mode
+    names as libpq's `sslmode`, so the mode carries over unchanged. Channel
+    binding has no asyncpg equivalent and is dropped.
+    """
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if key == "sslmode":
+            query.append(("ssl", value))
+        elif key != "channel_binding":
+            query.append((key, value))
+    return urlunsplit(parts._replace(query=urlencode(query, quote_via=quote)))
+
+
+def sync_database_url(url: str) -> str:
+    """
+    The URL the Celery workers' synchronous engine uses. psycopg2 goes through
+    libpq, which rejects asyncpg's `ssl` parameter, so it goes back to `sslmode`.
+    """
+    if url.startswith("postgresql+asyncpg://"):
+        url = "postgresql+psycopg2://" + url[len("postgresql+asyncpg://"):]
+        parts = urlsplit(url)
+        if parts.query:
+            query = [
+                ("sslmode" if key == "ssl" else key, value)
+                for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            ]
+            url = urlunsplit(parts._replace(query=urlencode(query, quote_via=quote)))
+        return url
+    if url.startswith("sqlite+aiosqlite:"):
+        return "sqlite:" + url[len("sqlite+aiosqlite:"):]
+    return url
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -29,10 +72,51 @@ class Settings(BaseSettings):
     secret_key: str = "dev-secret-key-change-in-production"
     cors_allow_origins: list[str] = ["http://localhost:3000", "http://localhost:3001"]
 
+    # How callers prove who they are. "keycloak" is the default and the only mode
+    # the Helm chart uses. "invite" replaces Keycloak with a shared-secret login
+    # for a small closed evaluation: a caller posts an invite code to
+    # /api/auth/invite and receives a short-lived token for that code. Invite mode
+    # stops being a stand-in the moment real accounts or audit identity matter, so
+    # it requires INVITE_CODES and never silently falls back to the other mode.
+    auth_mode: str = "keycloak"
+    invite_codes: str = ""
+    invite_short_code: str = ""
+    invite_short_code_expires_at: int = 0
+    invite_token_ttl_minutes: int = 480
+
+    # Single-instance deployments (a free web service with no worker processes).
+    # celery_inline runs every task inside the API process instead of queueing it,
+    # and storage_backend="local" keeps uploads on the instance's own disk, which
+    # is ephemeral on most free hosts. Both trade durability and throughput for
+    # needing no extra services, so neither is the default.
+    celery_inline: bool = False
+    storage_backend: str = "s3"
+
+    # Accept a VCF that was already annotated upstream (GENE and HGVS in INFO)
+    # without running the annotation pipeline here. Off by default: the result
+    # then rests on the submitter's annotation, so every such result is stamped.
+    allow_preannotated_vcf: bool = False
+
+    # Annotate an unannotated VCF on the worker itself. "" keeps the Nextflow
+    # pipeline; "snpeff" runs SnpEff against a local GRCh38 database, which fits
+    # on a laptop worker where the full Nextflow and OpenCRAVAT stack does not.
+    vcf_annotator: str = ""
+    snpeff_jar: str = ""
+    snpeff_database: str = "GRCh38.p14"
+    snpeff_java: str = "java"
+    snpeff_memory: str = "4g"
+    snpeff_timeout_seconds: int = 1800
+
+    # Accept only a single .vcf at intake, whatever the execution mode. A queued
+    # deployment whose workers cannot align reads sets this, so a FASTQ upload is
+    # refused at the door instead of failing an hour later on the worker.
+    intake_vcf_only: bool = False
+
     # Database
     database_url: str = "sqlite+aiosqlite:///./openoncology_dev.db"
     bootstrap_schema_in_dev: bool = True
     local_dev_seed_data: bool = True
+    case_upload_enabled: bool = False
 
     # Redis / Celery
     redis_url: str = "redis://localhost:6379/0"
@@ -165,6 +249,19 @@ class Settings(BaseSettings):
     # Observability
     sentry_dsn: str = ""  # Set to Sentry DSN in production to enable error tracking
 
+    @field_validator("database_url")
+    @classmethod
+    def _use_asyncpg_driver(cls, v: str) -> str:
+        # Managed Postgres hands out plain postgres:// or postgresql:// URLs, and
+        # SQLAlchemy would pick the sync psycopg2 driver for them. The API is async.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                v = "postgresql+asyncpg://" + v[len(prefix):]
+                break
+        if v.startswith("postgresql+asyncpg://"):
+            v = _libpq_query_to_asyncpg(v)
+        return v
+
     @field_validator("secret_key")
     @classmethod
     def _validate_secret_key(cls, v: str, info) -> str:
@@ -176,6 +273,37 @@ class Settings(BaseSettings):
             )
         return v
 
+    @property
+    def invite_code_list(self) -> list[str]:
+        return [c.strip() for c in (self.invite_codes or "").split(",") if c.strip()]
+
+    @model_validator(mode="after")
+    def _validate_auth_mode(self) -> "Settings":
+        if self.auth_mode not in {"keycloak", "invite"}:
+            raise ValueError("AUTH_MODE must be 'keycloak' or 'invite'")
+        if self.storage_backend not in {"s3", "local"}:
+            raise ValueError("STORAGE_BACKEND must be 's3' or 'local'")
+        if self.vcf_annotator not in {"", "snpeff"}:
+            raise ValueError("VCF_ANNOTATOR must be empty or 'snpeff'")
+        if self.vcf_annotator == "snpeff" and not self.snpeff_jar:
+            raise ValueError("VCF_ANNOTATOR=snpeff requires SNPEFF_JAR, the path to snpEff.jar")
+        if self.auth_mode == "invite":
+            codes = self.invite_code_list
+            if not codes:
+                raise ValueError("AUTH_MODE=invite requires INVITE_CODES")
+            if any(len(c) < 16 for c in codes):
+                raise ValueError("Every invite code must be at least 16 characters")
+            if len(set(codes)) != len(codes):
+                raise ValueError("INVITE_CODES contains a duplicate")
+            if self.invite_short_code:
+                if re.fullmatch(r"[0-9]{6}", self.invite_short_code) is None:
+                    raise ValueError("INVITE_SHORT_CODE must be exactly six ASCII digits")
+                if self.invite_short_code_expires_at <= 0:
+                    raise ValueError("INVITE_SHORT_CODE_EXPIRES_AT must be a Unix timestamp")
+            if self.invite_token_ttl_minutes < 1:
+                raise ValueError("INVITE_TOKEN_TTL_MINUTES must be positive")
+        return self
+
     @model_validator(mode="after")
     def _validate_production_settings(self) -> "Settings":
         # Applies to staging as much as production. Staging for a system holding
@@ -186,9 +314,9 @@ class Settings(BaseSettings):
                 logging.getLogger("openoncology.config").warning(
                     "SENTRY_DSN is not set — errors in production will not be tracked"
                 )
-            if self.minio_secret_key == "password":
+            if self.storage_backend == "s3" and self.minio_secret_key == "password":
                 raise ValueError("MINIO_SECRET_KEY must be changed from the default in production")
-            if not self.keycloak_audience.strip():
+            if self.auth_mode == "keycloak" and not self.keycloak_audience.strip():
                 raise ValueError(
                     "KEYCLOAK_AUDIENCE must be set in production. Without it the `aud` "
                     "claim is not checked, and a token issued to any other client in the "

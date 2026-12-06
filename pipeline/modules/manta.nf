@@ -22,7 +22,9 @@
 process MANTA {
     tag "${tumour_bam.simpleName}"
     label "process_high"
-    container "docker.io/szarate/manta:1.6.0"
+    // docker.io/szarate/manta:v1.6.0, resolved 2026-12-05. The tag had been written
+    // without the v, which does not exist in the registry.
+    container "docker.io/szarate/manta@sha256:37c4edf972ffbef446aaf31bb4d1ef5dd755981f31ba3d12260cc573204a8601"
 
     input:
     path tumour_bam

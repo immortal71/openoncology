@@ -8,6 +8,7 @@ Pipeline steps:
   4. Store mutations in DB, update submission status
   5. Queue AI worker for classification + repurposing
 """
+import gzip
 import shutil
 import subprocess
 import tempfile
@@ -15,7 +16,16 @@ import os
 import logging
 
 from workers import celery_app
+from workers._failure import (
+    ANALYSIS_FAILURE_REASON,
+    GENOMIC_FAILURE_REASON,
+    QC_WITHHELD_REASON,
+    STALE_FAILURE_REASON,
+    is_final_attempt,
+    mark_submission_failed,
+)
 from config import settings
+from services import snpeff_annotation
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +60,7 @@ def run_genomic_pipeline(
     from workers._db_sync import get_sync_session
     from models.submission import Submission, SubmissionStatus
     from models.mutation import Mutation, MutationClassification, OncoKBLevel
-    from services.sample_qc import sample_qc_to_report_dict
+    from services.sample_qc import qc_allows_recommendations, sample_qc_to_report_dict
 
     logger.info(f"[genomic] Starting pipeline for submission {submission_id}")
 
@@ -97,6 +107,11 @@ def run_genomic_pipeline(
             # a clean one. The verdict is persisted on the submission so it
             # reaches the oncologist report rather than living only in logs.
             qc_report = _run_sample_qc_checkpoint(vcf_path, submission_id)
+            if qc_report is not None and not mutations_data:
+                qc_report.verdict = "INDETERMINATE"
+                qc_report.verdict_reasons.append(
+                    "No interpretable mutation was produced from the annotated VCF."
+                )
 
             # 4. Upload annotated VCF back to MinIO
             vcf_s3_key = _upload_vcf_to_minio(vcf_path, patient_id, submission_id)
@@ -118,38 +133,74 @@ def run_genomic_pipeline(
                         oncokb_level=OncoKBLevel.unknown,
                         clinvar_id=m.get("clinvar_id"),
                         cosmic_id=m.get("cosmic_id"),
+                        vaf=m.get("vaf"),
+                        depth=m.get("depth"),
                     )
                     db.add(mutation)
 
                 submission = db.get(Submission, submission_id)
-                submission.status = SubmissionStatus.awaiting_ai
                 submission.vcf_s3_key = vcf_s3_key
                 if qc_report is not None:
-                    submission.sample_qc = sample_qc_to_report_dict(qc_report)
+                    qc_dict = sample_qc_to_report_dict(qc_report)
+                    if _use_preannotated_passthrough(dna_local):
+                        qc_dict["warnings"] = [PREANNOTATED_NOTICE, *qc_dict.get("warnings", [])]
+                        qc_dict["annotation_source"] = "submitted_vcf_not_reannotated"
+                    elif _use_local_annotator(dna_local):
+                        qc_dict["annotation_source"] = snpeff_annotation.annotation_source(
+                            settings.snpeff_database
+                        )
+                    submission.sample_qc = qc_dict
+                elif _use_preannotated_passthrough(dna_local):
+                    submission.sample_qc = {
+                        "qc_verdict": "NOT_ASSESSED",
+                        "assessed": False,
+                        "warnings": [PREANNOTATED_NOTICE],
+                        "annotation_source": "submitted_vcf_not_reannotated",
+                    }
+                if qc_allows_recommendations(submission.sample_qc):
+                    submission.status = SubmissionStatus.awaiting_ai
+                else:
+                    submission.status = SubmissionStatus.failed
+                    submission.failure_reason = QC_WITHHELD_REASON
                 db.commit()
 
-        # 6. Queue AI worker
-        from workers.ai_worker import run_ai_analysis
+                if submission.status == SubmissionStatus.failed:
+                    logger.warning(
+                        "[genomic] Ranking withheld for %s: sample QC was %s",
+                        submission_id,
+                        submission.sample_qc.get("qc_verdict") if submission.sample_qc else "NOT_ASSESSED",
+                    )
+                    return
+
+    except Exception as exc:
+        logger.error(f"[genomic] Pipeline failed for {submission_id}: {exc}")
+        # Only the last attempt marks the submission failed. Marking it on every
+        # attempt told the progress page the job was over while a retry was
+        # still coming.
+        if is_final_attempt(self):
+            mark_submission_failed(submission_id, GENOMIC_FAILURE_REASON)
+        raise self.retry(exc=exc)
+
+    # 6. Queue AI worker. Outside the try above on purpose: in inline mode
+    # apply_async runs the AI task inside this call, so its failure surfaces
+    # here. Retrying the genomic stage for it would rerun Nextflow and store the
+    # mutations again, and would overwrite the reason the AI stage recorded.
+    from workers.ai_worker import run_ai_analysis
+    try:
         job = run_ai_analysis.apply_async(
             args=[submission_id, patient_id, vcf_s3_key, cancer_type],
             queue="ai",
         )
+    except Exception:
+        mark_submission_failed(submission_id, ANALYSIS_FAILURE_REASON, overwrite=False)
+        raise
 
-        with get_sync_session() as db:
-            submission = db.get(Submission, submission_id)
-            submission.ai_job_id = job.id
-            db.commit()
+    with get_sync_session() as db:
+        submission = db.get(Submission, submission_id)
+        submission.ai_job_id = job.id
+        db.commit()
 
-        logger.info(f"[genomic] Pipeline complete for {submission_id}. AI job: {job.id}")
-
-    except Exception as exc:
-        logger.error(f"[genomic] Pipeline failed for {submission_id}: {exc}")
-        with get_sync_session() as db:
-            submission = db.get(Submission, submission_id)
-            if submission:
-                submission.status = SubmissionStatus.failed
-                db.commit()
-        raise self.retry(exc=exc)
+    logger.info(f"[genomic] Pipeline complete for {submission_id}. AI job: {job.id}")
 
 
 def _download_from_minio(s3_key: str, workdir: str) -> str:
@@ -203,6 +254,20 @@ def _run_nextflow_pipeline(
     main.nf takes the same shortcut for .vcf input — skip straight to OpenCRAVAT
     — so locally we skip straight to treating the input as already-annotated.
     """
+    if _use_preannotated_passthrough(dna_file):
+        return _passthrough_preannotated_vcf(dna_file, workdir)
+
+    if _use_local_annotator(dna_file):
+        return snpeff_annotation.annotate_vcf(
+            dna_file,
+            workdir,
+            java=settings.snpeff_java,
+            memory=settings.snpeff_memory,
+            jar=settings.snpeff_jar,
+            database=settings.snpeff_database,
+            timeout_seconds=settings.snpeff_timeout_seconds,
+        )
+
     if (
         settings.environment == "development"
         and shutil.which("nextflow") is None
@@ -255,20 +320,90 @@ def _run_nextflow_pipeline(
     raise FileNotFoundError("Annotated VCF not found after pipeline run")
 
 
-def _run_sample_qc_checkpoint(vcf_path: str, submission_id: str) -> "object | None":
-    """Run sample QC and record the verdict. Never fails the submission.
+PREANNOTATED_NOTICE = (
+    "Annotation was not performed by OpenOncology. Gene and protein-change "
+    "fields come from the submitted VCF as supplied, so every match below is "
+    "only as reliable as the submitter's annotation."
+)
 
-    QC is advisory here. A FAIL verdict means the sample looks unreliable, most
-    often a high-confidence FFPE deamination signal, and that has to be visible
-    to whoever reads the result. Raising instead would discard a real analysis
-    over a quality signal, so this logs at the severity the verdict warrants and
-    returns the report for callers that want it.
+
+def _is_vcf(dna_file: str) -> bool:
+    return dna_file.lower().endswith((".vcf", ".vcf.gz"))
+
+
+def _use_preannotated_passthrough(dna_file: str) -> bool:
+    """Use the submitted annotation as-is.
+
+    With a local annotator configured, only a VCF that already carries GENE is
+    passed through; an unannotated one goes to the annotator instead of being
+    refused.
+    """
+    if not (settings.allow_preannotated_vcf and _is_vcf(dna_file)):
+        return False
+    if settings.vcf_annotator:
+        return snpeff_annotation.vcf_has_gene_annotation(dna_file)
+    return True
+
+
+def _use_local_annotator(dna_file: str) -> bool:
+    return (
+        settings.vcf_annotator == "snpeff"
+        and _is_vcf(dna_file)
+        and not _use_preannotated_passthrough(dna_file)
+    )
+
+
+def _passthrough_preannotated_vcf(dna_file: str, workdir: str) -> str:
+    """Use an already-annotated VCF as the pipeline output.
+
+    Refuses a file with variant records but no GENE annotation. Treating one as
+    annotated would produce an empty, apparently clean result, so it fails the
+    submission visibly instead.
+    """
+    output_dir = os.path.join(workdir, "results")
+    os.makedirs(output_dir, exist_ok=True)
+    stem = os.path.basename(dna_file)
+    for suffix in (".gz", ".vcf"):
+        if stem.lower().endswith(suffix):
+            stem = stem[: -len(suffix)]
+    annotated_path = os.path.join(output_dir, stem + ".annotated.vcf")
+
+    opener = gzip.open if dna_file.lower().endswith(".gz") else open
+    records = annotated = 0
+    with opener(dna_file, "rt", encoding="utf-8", errors="replace") as src, open(
+        annotated_path, "w", encoding="utf-8"
+    ) as dst:
+        for line in src:
+            dst.write(line)
+            if line.startswith("#") or not line.strip():
+                continue
+            records += 1
+            cols = line.rstrip("\n").split("\t")
+            if len(cols) > 7 and "GENE=" in cols[7]:
+                annotated += 1
+
+    if records and not annotated:
+        raise ValueError(
+            "The VCF has variant records but no GENE annotation. This deployment "
+            "accepts pre-annotated VCFs only (INFO must carry GENE and HGVS)."
+        )
+    logger.warning("[genomic] Using pre-annotated VCF as submitted; annotation not performed here.")
+    return annotated_path
+
+
+def _run_sample_qc_checkpoint(vcf_path: str, submission_id: str) -> "object | None":
+    """Run sample QC and record the verdict for the ranking gate.
+
+    A FAIL verdict means the sample looks unreliable, most often a
+    high-confidence FFPE deamination signal. Return the report so the caller
+    persists the reason and withholds ranking. An exception returns None, which
+    also withholds ranking rather than treating a missing check as a pass.
     """
     try:
         from services.sample_qc import run_sample_qc
 
         report = run_sample_qc(vcf_path)
-    except Exception as exc:  # QC must never take down the analysis
+    except Exception as exc:
         logger.warning("[genomic] sample QC did not run for %s: %s", submission_id, exc)
         return None
 
@@ -485,27 +620,37 @@ def _upload_vcf_to_minio(vcf_path: str, patient_id: str, submission_id: str) -> 
     acks_late=True,
 )
 def sweep_stale_submissions(self):
-    """Fail submissions stuck in 'queued' or 'processing' for more than 6 hours."""
+    """Fail submissions stuck short of complete for more than 6 hours."""
     from datetime import datetime, timedelta, UTC
     from sqlalchemy import select
     from workers._db_sync import get_sync_session
     from models.submission import Submission, SubmissionStatus
 
-    cutoff = datetime.now(UTC) - timedelta(hours=6)
+    # submitted_at is stored naive UTC, so the cutoff is too. The query used
+    # Submission.created_at, which the model does not have, so every sweep
+    # raised AttributeError and nothing stuck was ever failed.
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=6)
     with get_sync_session() as db:
         stale = db.execute(
             select(Submission).where(
                 # queued as well as processing. A submission whose task never
                 # started stays queued forever, and the sweeper that exists to
                 # catch stuck work was looking only at work that had started.
+                # awaiting_ai for the same reason one stage later: an AI worker
+                # lost mid-task leaves the submission there.
                 Submission.status.in_(
-                    (SubmissionStatus.processing, SubmissionStatus.queued)
+                    (
+                        SubmissionStatus.processing,
+                        SubmissionStatus.queued,
+                        SubmissionStatus.awaiting_ai,
+                    )
                 ),
-                Submission.created_at < cutoff,
+                Submission.submitted_at < cutoff,
             )
         ).scalars().all()
         for s in stale:
             s.status = SubmissionStatus.failed
-            logger.warning("[genomic] Swept stale submission %s (stuck since %s)", s.id, s.created_at)
+            s.failure_reason = STALE_FAILURE_REASON
+            logger.warning("[genomic] Swept stale submission %s (stuck since %s)", s.id, s.submitted_at)
         db.commit()
     logger.info("[genomic] Swept %d stale submissions", len(stale))

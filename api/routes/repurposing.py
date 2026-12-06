@@ -12,7 +12,8 @@ from models.submission import Submission
 from models.patient import Patient
 from routes.auth import get_current_patient
 from services.trial_integration import fetch_trials_by_gene, fetch_trials_by_variant
-from utils.http import not_found_error
+from services.sample_qc import qc_allows_recommendations
+from utils.http import conflict_error, not_found_error
 from middleware.rate_limit import limiter, READ_LIMIT
 from ai.ranking import classify_drug_tier, _decision_path
 
@@ -46,6 +47,11 @@ def _build_disclaimer(c) -> str:
     )
 
 
+async def _qc_passed(db: AsyncSession, result: Result) -> bool:
+    submission = await db.get(Submission, result.submission_id)
+    return bool(submission and qc_allows_recommendations(submission.sample_qc))
+
+
 @router.get("/{result_id}")
 @limiter.limit(READ_LIMIT)
 async def get_repurposing_candidates(
@@ -70,6 +76,16 @@ async def get_repurposing_candidates(
 
     if not result:
         raise not_found_error(request, "Result not found.")
+
+    if not await _qc_passed(db, result):
+        return {
+            "result_id": result_id,
+            "has_targetable_mutation": False,
+            "message": "Quality control did not permit ranked recommendations.",
+            "candidates": [],
+            "decision_path": "withheld",
+            "scope_note": _V1_SCOPE_NOTE,
+        }
 
     if not result.has_targetable_mutation:
         return {
@@ -148,6 +164,9 @@ async def get_clinical_trial_matches(
 
     if not result:
         raise not_found_error(request, "Result not found.")
+
+    if not await _qc_passed(db, result):
+        raise conflict_error(request, "Quality control did not permit trial matching.")
 
     submission = (await db.execute(
         select(Submission)
@@ -261,6 +280,9 @@ async def get_immunotherapy_profile(
     if not result:
         raise not_found_error(request, "Result not found.")
 
+    if not await _qc_passed(db, result):
+        raise conflict_error(request, "Quality control did not permit an immunotherapy profile.")
+
     if not result.immunotherapy_profile:
         return {
             "result_id": result_id,
@@ -299,6 +321,9 @@ async def get_mutational_signature(
     if not result:
         raise not_found_error(request, "Result not found.")
 
+    if not await _qc_passed(db, result):
+        raise conflict_error(request, "Quality control did not permit a mutational-signature result.")
+
     if not result.mutational_signature:
         return {
             "result_id": result_id,
@@ -336,6 +361,9 @@ async def get_combination_therapy(
 
     if not result:
         raise not_found_error(request, "Result not found.")
+
+    if not await _qc_passed(db, result):
+        raise conflict_error(request, "Quality control did not permit combination suggestions.")
 
     combinations = result.combination_therapy or []
 

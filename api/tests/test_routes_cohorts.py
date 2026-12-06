@@ -49,6 +49,38 @@ def _mutation(study_id_fk: str, sample_id_fk: str, gene: str = "KRAS",
     )
 
 
+@pytest.mark.asyncio
+async def test_private_study_is_absent_from_all_public_rest_views(client: AsyncClient, db_session):
+    study = _study(study_id="private_luad")
+    study.is_public = False
+    db_session.add(study)
+    await db_session.flush()
+    sample = _sample(study.id, sample_id="PRIVATE-001")
+    db_session.add(sample)
+    await db_session.flush()
+    db_session.add(_mutation(study.id, sample.id))
+    await db_session.commit()
+
+    for path in (
+        "/api/cohorts/studies/private_luad",
+        "/api/cohorts/private_luad/mutations",
+        "/api/cohorts/oncoprint?study_id=private_luad&genes=KRAS",
+        "/api/viz/lollipop/KRAS?study_id=private_luad",
+        "/api/viz/survival?study_id=private_luad&gene=KRAS",
+        "/api/viz/cooccurrence?study_id=private_luad&genes=KRAS,TP53",
+    ):
+        assert (await client.get(path)).status_code == 404, path
+
+    studies = (await client.get("/api/cohorts/studies")).json()["studies"]
+    assert all(row["study_id"] != "private_luad" for row in studies)
+    frequency = (await client.get("/api/cohorts/cross-study?gene=KRAS")).json()
+    assert frequency["total_studies_with_alteration"] == 0
+    summary = (await client.get("/api/cohorts/gene-summary?gene=KRAS")).json()
+    assert summary["top_protein_changes"] == []
+    lollipop = (await client.get("/api/viz/lollipop/KRAS?min_count=1")).json()
+    assert lollipop["total_mutations_plotted"] == 0
+
+
 # ── GET /api/cohorts/studies ──────────────────────────────────────────────────
 
 @pytest.mark.asyncio

@@ -31,7 +31,8 @@ const DEMO_USER: KeycloakUser = {
 
 function isDemoMode(): boolean {
   if (typeof window === "undefined") return false;
-  return process.env.NEXT_PUBLIC_ENABLE_DEMO_AUTH === "1";
+  const localHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  return localHost && process.env.NEXT_PUBLIC_ENABLE_DEMO_AUTH === "1";
 }
 
 // ─── Lazy-loaded Keycloak instance ────────────────────────────────────────────
@@ -64,13 +65,14 @@ export async function initAuth(): Promise<AuthState> {
 
   const keycloakUrl = process.env.NEXT_PUBLIC_KEYCLOAK_URL;
   if (!keycloakUrl) {
+    sessionStorage.removeItem(TOKEN_KEY);
     return { authenticated: false, token: null, user: null };
   }
 
-  const kc = await getKeycloak();
-
+  let kc: import("keycloak-js").default;
   let authenticated = false;
   try {
+    kc = await getKeycloak();
     authenticated = await kc.init({
       onLoad: "check-sso",
       silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
@@ -118,8 +120,9 @@ export async function login() {
 
 /** Logout and clear token. */
 export async function logout() {
-  const kc = await getKeycloak();
   sessionStorage.removeItem(TOKEN_KEY);
+  if (isDemoMode()) return;
+  const kc = await getKeycloak();
   await kc.logout({ redirectUri: window.location.origin });
 }
 

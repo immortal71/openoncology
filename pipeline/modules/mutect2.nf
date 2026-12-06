@@ -27,7 +27,7 @@ process MUTECT2 {
     // HaplotypeCaller module again. The two were 4.4.0.0 and 4.5.0.0, so a
     // germline and a somatic call from one run came from different releases of
     // the same caller.
-    container "broadinstitute/gatk:${params.gatk_version}"
+    container "${params.gatk_container}"
     conda "bioconda::gatk4=${params.gatk_version} bioconda::samtools=1.19"
 
     input:
