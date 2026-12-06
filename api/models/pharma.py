@@ -16,6 +16,7 @@ class PharmaCompany(Base):
     description: Mapped[str] = mapped_column(Text, nullable=True)
 
     contact_email: Mapped[str] = mapped_column(String(256), nullable=False)
+    keycloak_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
 
     # Verified by platform admin before appearing in marketplace
     verified: Mapped[bool] = mapped_column(Boolean, default=False)

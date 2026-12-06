@@ -20,6 +20,7 @@ describe("auth.initAuth — demo mode", () => {
   beforeEach(() => sessionStorage.clear());
   afterEach(() => {
     process.env.NEXT_PUBLIC_ENABLE_DEMO_AUTH = originalEnv;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -41,5 +42,18 @@ describe("auth.initAuth — demo mode", () => {
     const state = await initAuth();
     expect(state.authenticated).toBe(false);
     expect(state.token).toBeNull();
+  });
+
+  it("does not issue a demo token on a public hostname", async () => {
+    process.env.NEXT_PUBLIC_ENABLE_DEMO_AUTH = "1";
+    delete process.env.NEXT_PUBLIC_KEYCLOAK_URL;
+    vi.stubGlobal("window", {
+      location: { hostname: "www.oncopurpose.com" },
+    });
+
+    const state = await initAuth();
+
+    expect(state.authenticated).toBe(false);
+    expect(sessionStorage.getItem("kc_token")).toBeNull();
   });
 });

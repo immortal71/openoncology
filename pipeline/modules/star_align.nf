@@ -24,7 +24,8 @@
 process STAR_ALIGN {
     tag "${fastq_r1.simpleName}"
     label "process_high"
-    container "quay.io/biocontainers/star:2.7.11b--h43eeafb_0"
+    // quay.io/biocontainers/star:2.7.11b--h43eeafb_0, resolved 2026-12-05
+    container "quay.io/biocontainers/star@sha256:a9c99039aaba7a6d903cd1cfba55aeaddeca889f10d60397cdb4dd7d9642da99"
 
     input:
     path fastq_r1
@@ -58,7 +59,9 @@ process STAR_ALIGN {
 process FEATURECOUNTS {
     tag "${bam.simpleName}"
     label "process_medium"
-    container "quay.io/biocontainers/subread:2.0.6--h6fdf29a_0"
+    // quay.io/biocontainers/subread:2.0.6--he4a0461_0, resolved 2026-12-05. The
+    // build h6fdf29a_0 that was named here was never published.
+    container "quay.io/biocontainers/subread@sha256:ea3bf25194820592a3e8124ddb04870ee195774ffb5c37e0a156d57b5c8854db"
 
     input:
     path bam

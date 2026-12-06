@@ -66,9 +66,11 @@ async def lollipop_data(
             CohortMutation.variant_classification,
             func.count().label("n"),
         )
+        .join(Study, Study.id == CohortMutation.study_id)
         .where(
             CohortMutation.gene == gene_upper,
             CohortMutation.protein_change.isnot(None),
+            Study.is_public.is_(True),
         )
         .group_by(CohortMutation.protein_change, CohortMutation.variant_classification)
         .having(func.count() >= min_count)
@@ -77,10 +79,11 @@ async def lollipop_data(
 
     if study_id:
         study = (await db.execute(
-            select(Study).where(Study.study_id == study_id)
+            select(Study).where(Study.study_id == study_id, Study.is_public.is_(True))
         )).scalar_one_or_none()
-        if study:
-            stmt = stmt.where(CohortMutation.study_id == study.id)
+        if not study:
+            raise not_found_error(request, "Study not found")
+        stmt = stmt.where(CohortMutation.study_id == study.id)
 
     rows = (await db.execute(stmt)).all()
 
@@ -200,7 +203,7 @@ async def survival_curves(
 ):
     """Return Kaplan-Meier survival curves for mutated vs wildtype groups."""
     study = (await db.execute(
-        select(Study).where(Study.study_id == study_id)
+        select(Study).where(Study.study_id == study_id, Study.is_public.is_(True))
     )).scalar_one_or_none()
     if not study:
         raise not_found_error(request, "Study not found")
@@ -236,7 +239,7 @@ async def cooccurrence_matrix(
     Used to render the co-occurrence heatmap on the study explorer page.
     """
     study = (await db.execute(
-        select(Study).where(Study.study_id == study_id)
+        select(Study).where(Study.study_id == study_id, Study.is_public.is_(True))
     )).scalar_one_or_none()
     if not study:
         raise not_found_error(request, "Study not found")

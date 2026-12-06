@@ -25,6 +25,10 @@ class SubmissionStatusOut(BaseModel):
     cancer_type: Optional[str] = None
     submitted_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    progress_pct: Optional[int] = None
+    # Only set when status is "failed". A fixed user-facing sentence from
+    # workers/_failure.py, never exception text.
+    failure_reason: Optional[str] = None
 
 
 class MutationOut(BaseModel):
@@ -35,6 +39,10 @@ class MutationOut(BaseModel):
     oncokb_level: Optional[str] = None
     is_targetable: bool = False
     alphamissense_score: Optional[float] = None
+    vaf: Optional[float] = None
+    depth: Optional[int] = None
+    clinvar_id: Optional[str] = None
+    cosmic_id: Optional[str] = None
     # None means the lookup state was never recorded for this variant, which is
     # not the same as a successful lookup that found nothing (F3).
     evidence_lookup_status: Optional[str] = None
@@ -149,6 +157,7 @@ class SampleQCOut(BaseModel):
     ffpe_score: Optional[float] = None
     ffpe_confidence: Optional[str] = None
     coverage_adequacy: Optional[str] = None
+    coverage_scope: Optional[str] = None
 
 
 class EvidenceProvenanceOut(BaseModel):
@@ -213,6 +222,8 @@ class ResultsResponse(BaseModel):
     cosmic_sample_count: Optional[str] = None
     oncologist_reviewed: bool = False
     oncologist_notes: Optional[str] = None
+    oncologist_approved: Optional[bool] = None
+    oncologist_reviewed_at: Optional[datetime] = None
     custom_drug_possible: bool = False
     custom_drug_reason: Optional[str] = None
     oncologist_report: Optional[OncologistReportOut] = None
@@ -222,7 +233,8 @@ class ResultsResponse(BaseModel):
     mutational_signature: Optional[MutationalSignatureOut] = None
     combination_therapy: list[CombinationSuggestionOut] = Field(default_factory=list)
     # Which end state the analysis reached: no_mutations_detected,
-    # no_targetable_mutation, no_approved_therapy_found, candidates_available.
+    # no_targetable_mutation, no_approved_therapy_found, candidates_available,
+    # or withheld_qc.
     # Distinguishes "we looked and found nothing" from "we never looked".
     recommendation_state: Optional[str] = None
     excluded_candidates: list[ExcludedCandidateOut] = Field(default_factory=list)

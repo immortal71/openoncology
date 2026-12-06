@@ -7,7 +7,7 @@ Covers:
   - GET /api/results/{id}  — pending status returns processing message
   - GET /api/results/{id}  — 404 when submission belongs to different patient
   - GET /api/submit/       — 405 on GET (only POST allowed)
-  - POST /api/submit/      — 404 when patient profile not found
+  - POST /api/submit/      — first authenticated upload creates an account record
 """
 
 import sys
@@ -80,6 +80,47 @@ class TestGetResults:
         assert m["gene"] == "EGFR"
         assert m["hgvs"] == "p.L858R"
 
+    async def test_mutation_evidence_fields_are_scoped_and_nullable(
+        self, client: AsyncClient, db_session, seeded_submission
+    ):
+        from models.mutation import Mutation
+
+        db_session.add_all([
+            Mutation(
+                submission_id=seeded_submission.id,
+                gene="TP53",
+                hgvs_notation="p.R175H",
+                mutation_type="missense",
+                vaf=0.31,
+                depth=200,
+                clinvar_id="VCV000012347",
+                cosmic_id="COSM10648",
+            ),
+            Mutation(
+                submission_id=seeded_submission.id,
+                gene="BRAF",
+                hgvs_notation="p.V600E",
+                mutation_type="missense",
+                vaf=0.0,
+                depth=0,
+            ),
+        ])
+        await db_session.commit()
+
+        resp = await client.get(f"/api/results/{seeded_submission.id}")
+
+        assert resp.status_code == 200
+        keys = ("vaf", "depth", "clinvar_id", "cosmic_id")
+        recorded = {
+            row["hgvs"]: tuple(row[field] for field in keys)
+            for row in resp.json()["mutations"]
+        }
+        assert recorded == {
+            "p.L858R": (None, None, None, None),
+            "p.R175H": (0.31, 200, "VCV000012347", "COSM10648"),
+            "p.V600E": (0.0, 0, None, None),
+        }
+
     async def test_unknown_submission_returns_404(self, client: AsyncClient):
         resp = await client.get(
             "/api/results/nonexistent-id-00000",
@@ -111,10 +152,62 @@ class TestGetResults:
         body = resp.json()
         assert body["status"] == "processing"
 
+    async def test_qc_blocked_submission_explains_withholding(
+        self, client: AsyncClient, db_session, seeded_patient
+    ):
+        from models.submission import Submission, SubmissionStatus
+
+        sub = Submission(
+            patient_id=seeded_patient.id,
+            cancer_type="Lung adenocarcinoma",
+            status=SubmissionStatus.failed,
+            vcf_s3_key="stored/annotated.vcf",
+            sample_qc={
+                "qc_verdict": "INDETERMINATE",
+                "warnings": ["No variant calls were reported."],
+            },
+        )
+        db_session.add(sub)
+        await db_session.commit()
+
+        resp = await client.get(f"/api/results/{sub.id}")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "failed"
+        assert body["recommendation_state"] == "withheld_qc"
+        assert body["sample_qc"]["qc_verdict"] == "INDETERMINATE"
+        assert "No variant calls" in body["message"]
+        assert body["result_id"] is None
+
+    async def test_legacy_failed_qc_cannot_serve_candidates_or_pdf(
+        self, client: AsyncClient, db_session, seeded_submission
+    ):
+        from models.result import Result
+        from sqlalchemy import select
+
+        seeded_submission.sample_qc = {"qc_verdict": "FAIL", "warnings": ["Unreliable sample"]}
+        await db_session.commit()
+        result_id = await db_session.scalar(
+            select(Result.id).where(Result.submission_id == seeded_submission.id)
+        )
+
+        result = await client.get(f"/api/results/{seeded_submission.id}")
+        candidates = await client.get(f"/api/repurposing/{result_id}")
+        pdf = await client.get(f"/api/results/{seeded_submission.id}/oncologist-report.pdf")
+        fhir = await client.get(f"/api/fhir/DiagnosticReport/{seeded_submission.id}")
+
+        assert result.json()["recommendation_state"] == "withheld_qc"
+        assert result.json()["status"] == "failed"
+        assert candidates.json()["candidates"] == []
+        assert candidates.json()["decision_path"] == "withheld"
+        assert pdf.status_code == 409
+        assert fhir.status_code == 409
+
     async def test_other_patients_submission_returns_404(
         self, client: AsyncClient, db_session
     ):
         """Submission owned by another patient must not be visible."""
+        from models.mutation import Mutation
         from models.patient import Patient
         from models.submission import Submission, SubmissionStatus
 
@@ -134,6 +227,17 @@ class TestGetResults:
             status=SubmissionStatus.complete,
         )
         db_session.add(sub)
+        await db_session.flush()
+        db_session.add(Mutation(
+            submission_id=sub.id,
+            gene="BRAF",
+            hgvs_notation="p.V600E",
+            mutation_type="missense",
+            vaf=0.35,
+            depth=220,
+            clinvar_id="VCV000013961",
+            cosmic_id="COSM476",
+        ))
         await db_session.commit()
 
         resp = await client.get(
@@ -144,6 +248,7 @@ class TestGetResults:
         body = resp.json()
         assert body["error"] == "not_found"
         assert "request_id" in body
+        assert "mutations" not in body
 
     async def test_custom_drug_possible_when_target_gene_set(
         self, client: AsyncClient, seeded_submission
@@ -218,29 +323,65 @@ class TestSubmitRoute:
         )
         assert resp.status_code == 405
 
-    async def test_post_without_patient_profile_returns_404(
-        self, client: AsyncClient
+    async def test_hardened_deployment_rejects_upload_before_storage(
+        self, client: AsyncClient, monkeypatch
     ):
-        """If the patient row doesn't exist for the authenticated user, return 404.
+        from routes import submit
 
-        Note: _clean_tables autouse fixture wipes all rows before every test,
-        so no patient with keycloak_id='test-user-123' exists here.
-        """
+        monkeypatch.setattr(submit.settings, "environment", "staging")
+        monkeypatch.setattr(submit.settings, "case_upload_enabled", False)
+
+        async def _unexpected_upload(**kwargs):
+            raise AssertionError("storage must not be reached")
+
+        monkeypatch.setattr(submit, "upload_encrypted_file", _unexpected_upload)
+        resp = await client.post(
+            "/api/submit/",
+            files={
+                "biopsy_file": ("report.pdf", b"%PDF-1.4", "application/pdf"),
+                "dna_file": ("sample.vcf", b"##fileformat=VCFv4.2\n", "text/plain"),
+            },
+            data={"cancer_type": "Lung adenocarcinoma"},
+        )
+
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Case intake is not enabled for this deployment."
+
+    async def test_post_without_patient_profile_creates_one(
+        self, client: AsyncClient, db_session, monkeypatch
+    ):
+        """An authenticated first-time uploader does not need a separate registration route."""
         import io
+        from sqlalchemy import select
+        from models.patient import Patient
+
+        async def _fake_upload(**kwargs):
+            return f"mock/{kwargs['file_type']}.bin"
+
+        class _FakeJob:
+            id = "first-upload-job"
+
+        monkeypatch.setattr("routes.submit.upload_encrypted_file", _fake_upload)
+        monkeypatch.setattr(
+            "routes.submit.run_genomic_pipeline.apply_async",
+            lambda args, queue: _FakeJob(),
+        )
 
         resp = await client.post(
             "/api/submit/",
             headers={"Authorization": "Bearer test-token"},
             files={
                 "biopsy_file": ("report.pdf", io.BytesIO(b"%PDF-1.4 test"), "application/pdf"),
-                "dna_file": ("dna.vcf", io.BytesIO(b"##VCF\n"), "text/plain"),
+                "dna_file": ("dna.vcf", io.BytesIO(b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t1\t.\tA\tT\t99\tPASS\t.\n"), "text/plain"),
             },
             data={"cancer_type": "Lung adenocarcinoma"},
         )
-        assert resp.status_code == 404
-        body = resp.json()
-        assert body["error"] == "not_found"
-        assert "request_id" in body
+        assert resp.status_code == 202
+        patient = (await db_session.execute(
+            select(Patient).where(Patient.keycloak_id == "test-user-123")
+        )).scalar_one()
+        assert patient.consent_research_sharing is False
+        assert patient.email_hash != "patient@test.openoncology.local"
 
     async def test_post_with_valid_patient_returns_202(
         self, client: AsyncClient, seeded_patient, monkeypatch
@@ -270,7 +411,7 @@ class TestSubmitRoute:
             headers={"Authorization": "Bearer test-token"},
             files={
                 "biopsy_file": ("biopsy.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf"),
-                "dna_file": ("sample.vcf", io.BytesIO(b"##VCF\nchr1\t1\t.\tA\tT\t.\t.\t."), "text/plain"),
+                "dna_file": ("sample.vcf", io.BytesIO(b"##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n1\t1\t.\tA\tT\t99\tPASS\t.\n"), "text/plain"),
             },
             data={"cancer_type": "Lung adenocarcinoma"},
         )

@@ -23,6 +23,7 @@ from models import (  # noqa: F401
     deletion_request,
     genomics,
     stripe_event,
+    audit_event,
 )
 from config import settings
 

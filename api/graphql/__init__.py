@@ -169,7 +169,7 @@ class Query:
         from sqlalchemy import select
         from models.cohort import CohortMutation, Study
         study = (await db.execute(
-            select(Study).where(Study.study_id == study_id)
+            select(Study).where(Study.study_id == study_id, Study.is_public.is_(True))
         )).scalar_one_or_none()
         if not study:
             return []
@@ -195,7 +195,8 @@ class Query:
         gene_upper = gene.upper()
         stmt = (
             select(CohortMutation.study_id, func.count().label("n"))
-            .where(CohortMutation.gene == gene_upper)
+            .join(Study, Study.id == CohortMutation.study_id)
+            .where(CohortMutation.gene == gene_upper, Study.is_public.is_(True))
         )
         if alteration:
             stmt = stmt.where(CohortMutation.protein_change == alteration)
@@ -205,7 +206,7 @@ class Query:
         study_ids = [r.study_id for r in rows]
         studies_by_id = {
             s.id: s
-            for s in (await db.execute(select(Study).where(Study.id.in_(study_ids)))).scalars().all()
+            for s in (await db.execute(select(Study).where(Study.id.in_(study_ids), Study.is_public.is_(True)))).scalars().all()
         }
         sample_counts = dict(
             (await db.execute(
@@ -248,21 +249,25 @@ class Query:
         gene_upper = gene.upper()
         top_changes = (await db.execute(
             select(CohortMutation.protein_change, func.count().label("n"))
-            .where(CohortMutation.gene == gene_upper, CohortMutation.protein_change.isnot(None))
+            .join(Study, Study.id == CohortMutation.study_id)
+            .where(CohortMutation.gene == gene_upper, CohortMutation.protein_change.isnot(None), Study.is_public.is_(True))
             .group_by(CohortMutation.protein_change)
             .order_by(func.count().desc())
             .limit(20)
         )).all()
         class_counts = (await db.execute(
             select(CohortMutation.variant_classification, func.count().label("n"))
-            .where(CohortMutation.gene == gene_upper)
+            .join(Study, Study.id == CohortMutation.study_id)
+            .where(CohortMutation.gene == gene_upper, Study.is_public.is_(True))
             .group_by(CohortMutation.variant_classification)
             .order_by(func.count().desc())
         )).all()
         study_ids = (await db.execute(
-            select(func.distinct(CohortMutation.study_id)).where(CohortMutation.gene == gene_upper)
+            select(func.distinct(CohortMutation.study_id))
+            .join(Study, Study.id == CohortMutation.study_id)
+            .where(CohortMutation.gene == gene_upper, Study.is_public.is_(True))
         )).scalars().all()
-        studies = (await db.execute(select(Study).where(Study.id.in_(study_ids)))).scalars().all()
+        studies = (await db.execute(select(Study).where(Study.id.in_(study_ids), Study.is_public.is_(True)))).scalars().all()
         return GeneSummaryType(
             gene=gene_upper,
             total_mutations=sum(r.n for r in top_changes),
@@ -297,7 +302,7 @@ class Query:
         from sqlalchemy import select
         from models.cohort import Study
         from services.survival import compute_survival_curves
-        study = (await db.execute(select(Study).where(Study.study_id == study_id))).scalar_one_or_none()
+        study = (await db.execute(select(Study).where(Study.study_id == study_id, Study.is_public.is_(True)))).scalar_one_or_none()
         if not study:
             return SurvivalCurvesType(
                 gene=gene, protein_change=alteration, survival_type=survival_type,

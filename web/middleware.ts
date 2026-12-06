@@ -18,11 +18,23 @@ import type { NextRequest } from "next/server";
  * backend JWT check — this middleware is only for UX redirection.
  */
 
-const PROTECTED = ["/dashboard", "/oncologist"];
+const PROTECTED = ["/dashboard", "/submit", "/oncologist"];
 const ONCOLOGIST_ONLY = ["/oncologist"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const localDemo =
+    process.env.NEXT_PUBLIC_ENABLE_DEMO_AUTH === "1" &&
+    ["localhost", "127.0.0.1"].includes(request.nextUrl.hostname);
+  if (localDemo) return NextResponse.next();
+
+  // In invite-only deployments the submit page asks for the invite code itself and
+  // the API rejects a missing or invalid token, so there is no Keycloak login to
+  // redirect to. Every other protected route stays protected.
+  if (process.env.NEXT_PUBLIC_AUTH_MODE === "invite" && pathname.startsWith("/submit")) {
+    return NextResponse.next();
+  }
 
   const isProtected = PROTECTED.some((path) => pathname.startsWith(path));
   if (!isProtected) return NextResponse.next();
@@ -50,5 +62,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/oncologist/:path*"],
+  matcher: ["/dashboard/:path*", "/submit/:path*", "/oncologist/:path*"],
 };

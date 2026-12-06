@@ -10,6 +10,7 @@ from models.oncologist import Oncologist
 from models.genomics import CopyNumberAlteration, StructuralVariant, RnaSeqExpression, MutationSignature
 from models.cohort import Study, Sample, CohortMutation
 from models.stripe_event import StripeWebhookEvent
+from models.audit_event import AuditEvent
 
 __all__ = [
     "Patient", "Submission", "Mutation", "Result",
@@ -18,4 +19,5 @@ __all__ = [
     "CopyNumberAlteration", "StructuralVariant", "RnaSeqExpression", "MutationSignature",
     "Study", "Sample", "CohortMutation",
     "StripeWebhookEvent",
+    "AuditEvent",
 ]

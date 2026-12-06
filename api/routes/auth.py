@@ -25,15 +25,24 @@ they bite:
     `config.py` requires it to be set in production.
 """
 import asyncio
+import hashlib
+import hmac
 import logging
+import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import httpx
 import jwt
+import redis.asyncio as redis_asyncio
+from redis.exceptions import RedisError
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
+from database import get_db
 from middleware.rate_limit import limiter, AUTH_LIMIT
 
 logger = logging.getLogger("openoncology.auth")
@@ -171,14 +180,111 @@ def _unauthorized() -> HTTPException:
     )
 
 
+_INVITE_ISSUER = "openoncology-invite"
+_INVITE_ALGORITHMS = ["HS256"]
+
+
+def _invite_signing_key() -> bytes:
+    # Derived from SECRET_KEY under a fixed label so the raw key is never the
+    # signing key itself, and so rotating SECRET_KEY invalidates every invite token.
+    return hmac.new(
+        settings.secret_key.encode(), b"openoncology-invite-token-v1", hashlib.sha256
+    ).digest()
+
+
+def _invite_identity(code: str) -> str:
+    return "invite:" + hashlib.sha256(code.encode()).hexdigest()[:16]
+
+
+def _match_invite_code(candidate: str) -> str | None:
+    """Return the matching configured code, comparing against all of them."""
+    matched: str | None = None
+    for code in settings.invite_code_list:
+        if hmac.compare_digest(candidate.encode(), code.encode()):
+            matched = code
+    return matched
+
+
+async def _match_short_invite_code(candidate: str) -> str | None:
+    if not settings.invite_short_code or re.fullmatch(r"[0-9]{6}", candidate) is None:
+        return None
+    remaining = settings.invite_short_code_expires_at - int(time.time())
+    if remaining <= 0:
+        return None
+
+    key_digest = hmac.new(
+        settings.secret_key.encode(),
+        f"{settings.invite_short_code}:{settings.invite_short_code_expires_at}".encode(),
+        hashlib.sha256,
+    ).hexdigest()[:20]
+    try:
+        async with redis_asyncio.from_url(settings.redis_url) as redis:
+            attempts = await redis.incr(f"invite:short:attempts:{key_digest}")
+            await redis.expire(f"invite:short:attempts:{key_digest}", remaining)
+    except RedisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Invite verification temporarily unavailable",
+        ) from exc
+    if attempts > 20:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Short invite code attempt limit reached",
+        )
+    if hmac.compare_digest(candidate, settings.invite_short_code):
+        return settings.invite_code_list[0]
+    return None
+
+
+def _mint_invite_token(code: str) -> tuple[str, int]:
+    ttl = settings.invite_token_ttl_minutes * 60
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": _invite_identity(code), "iss": _INVITE_ISSUER, "iat": now, "exp": now + ttl},
+        _invite_signing_key(),
+        algorithm="HS256",
+    )
+    return token, ttl
+
+
+def _decode_invite_token(token: str) -> dict:
+    try:
+        payload = jwt.decode(
+            token,
+            _invite_signing_key(),
+            algorithms=_INVITE_ALGORITHMS,
+            issuer=_INVITE_ISSUER,
+            options={"require": ["exp", "sub"], "verify_aud": False},
+        )
+    except jwt.PyJWTError as exc:
+        raise _unauthorized() from exc
+    payload["realm_access"] = {"roles": ["patient"]}
+    return payload
+
+
 async def get_current_patient(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    request: Request = None,
 ) -> dict:
     """
     Dependency — validates the Keycloak JWT and returns the token payload.
     Raises 401 if the token is invalid, expired, or issued for another audience.
+
+    In AUTH_MODE=invite only invite tokens are accepted and Keycloak is never
+    consulted, so the two modes cannot both authenticate the same deployment.
+
+    The verified subject is left on request.state for the audit middleware,
+    which otherwise only sees the unverified claim in the token.
     """
-    token = credentials.credentials
+    payload = await _verify_token(credentials.credentials)
+    if request is not None:
+        request.state.verified_subject = payload.get("sub")
+    return payload
+
+
+async def _verify_token(token: str) -> dict:
+    if settings.auth_mode == "invite":
+        return _decode_invite_token(token)
     if settings.environment == "development" and token == "demo-local-token":
         return {
             "sub": "demo-user",
@@ -225,3 +331,45 @@ async def get_me(request: Request, patient: dict = Depends(get_current_patient))
         "name": patient.get("name"),
         "roles": patient.get("realm_access", {}).get("roles", []),
     }
+
+
+class InviteLogin(BaseModel):
+    code: str = Field(..., min_length=1, max_length=128)
+
+
+@router.post("/invite")
+@limiter.limit(AUTH_LIMIT)
+async def invite_login(
+    request: Request,
+    body: InviteLogin,
+    db: AsyncSession = Depends(get_db),
+):
+    """Exchange an invite code for a short-lived token (AUTH_MODE=invite only)."""
+    if settings.auth_mode != "invite":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    code = _match_invite_code(body.code.strip())
+    if code is None:
+        code = await _match_short_invite_code(body.code.strip())
+    if code is None:
+        logger.warning("auth.invite_rejected")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid invite code"
+        )
+
+    from models.patient import Patient
+
+    identity = _invite_identity(code)
+    existing = (await db.execute(
+        select(Patient).where(Patient.keycloak_id == identity)
+    )).scalar_one_or_none()
+    if existing is None:
+        db.add(Patient(
+            keycloak_id=identity,
+            email_hash=hashlib.sha256(identity.encode()).hexdigest(),
+            consent_research_sharing=False,
+        ))
+        await db.commit()
+
+    token, ttl = _mint_invite_token(code)
+    return {"access_token": token, "token_type": "bearer", "expires_in": ttl}

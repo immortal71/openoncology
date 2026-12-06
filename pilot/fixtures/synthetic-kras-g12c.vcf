@@ -1,0 +1,14 @@
+##fileformat=VCFv4.2
+##source=OpenOncologySyntheticSmokeTest
+##reference=SYNTHETIC_NO_GENOME_BUILD
+##contig=<ID=SYNTH,length=100>
+##INFO=<ID=GENE,Number=1,Type=String,Description="Invented gene annotation for software testing">
+##INFO=<ID=HGVS_C,Number=1,Type=String,Description="Invented coding annotation for software testing">
+##INFO=<ID=HGVS_P,Number=1,Type=String,Description="Invented protein annotation for software testing">
+##INFO=<ID=SO,Number=1,Type=String,Description="Sequence ontology term">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Synthetic genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Synthetic allele depths">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Synthetic depth">
+##FORMAT=<ID=AF,Number=A,Type=Float,Description="Synthetic alternate allele fraction">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC_SAMPLE
+SYNTH	1	.	C	A	99	PASS	GENE=KRAS;HGVS_C=c.34G>T;HGVS_P=p.Gly12Cys;SO=missense_variant	GT:AD:DP:AF	0/1:130,70:200:0.35

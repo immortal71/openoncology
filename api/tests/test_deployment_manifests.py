@@ -803,6 +803,25 @@ def test_publishing_waits_for_the_gates():
     assert "test-backend" in needs, "images could publish without the backend gates"
 
 
+def test_a_release_tag_push_runs_the_publish_job():
+    """
+    publish-images emits a `v*` tag only when the run was started by a tag push.
+    CI triggered on branch pushes alone, so no release image could ever be
+    published and production had nothing immutable to pin (OO-19).
+    """
+    workflow = _workflow()
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    tags = (triggers.get("push") or {}).get("tags") or []
+    assert any(t.startswith("v") for t in tags), (
+        "CI does not run on v* tag pushes, so publish-images never emits a release tag"
+    )
+    meta = [
+        s for s in workflow["jobs"]["publish-images"]["steps"]
+        if "metadata-action" in s.get("uses", "")
+    ]
+    assert meta and "type=semver" in meta[0]["with"]["tags"]
+
+
 def test_publishing_has_package_write_permission():
     perms = _workflow()["jobs"]["publish-images"]["permissions"]
     assert perms.get("packages") == "write"
@@ -860,6 +879,19 @@ def _pinned_tags(path: Path) -> dict:
     }
 
 
+def test_production_pins_a_release_tag():
+    """
+    Production inherited `latest` from the base until a release image existed.
+    It must name a `v*` tag, and api and web must come from the same release.
+    """
+    tags = _pinned_tags(_ENV_VALUES["production"])
+    for component, tag in tags.items():
+        assert tag and re.fullmatch(r"v\d+\.\d+\.\d+", tag), (
+            f"production pins {component} to {tag!r}, not a v* release tag"
+        )
+    assert len(set(tags.values())) == 1, f"api and web are on different releases: {tags}"
+
+
 def test_staging_pins_immutable_image_tags():
     """
     A `sha-` tag exists for every commit on main, so staging has no reason to
@@ -876,10 +908,8 @@ def test_staging_pins_immutable_image_tags():
 @pytest.mark.parametrize("env", sorted(_ENV_VALUES))
 def test_no_environment_pins_a_mutable_tag(env):
     """
-    Covers both directions: a file that pins must not pin something mutable.
-    Production currently sets no tag and so inherits `latest` from the base,
-    which is why this asserts on what is set rather than on what is absent.
-    Pinning production needs a `v*` release tag to exist first, and none does.
+    A file that pins must not pin something mutable. Absence is covered by
+    the per-environment tests above.
     """
     for component, tag in _pinned_tags(_ENV_VALUES[env]).items():
         if tag is None:

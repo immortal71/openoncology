@@ -11,18 +11,47 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from database import get_db
-from models.submission import Submission
+from models.submission import Submission, SubmissionStatus
 from models.patient import Patient
 from models.result import Result
 from routes.auth import get_current_patient
 from schemas import ResultsResponse, SubmissionStatusOut
 from services.intended_use import intended_use_payload
+from services.sample_qc import qc_allows_recommendations, qc_payload_for_api
 from utils.http import conflict_error, not_found_error
+from workers._failure import QC_WITHHELD_REASON
 from middleware.rate_limit import limiter, READ_LIMIT
 
 router = APIRouter(prefix="/api/results", tags=["results"])
 
 logger = logging.getLogger(__name__)
+
+
+def _mutation_summary(m) -> dict:
+    """One mutation as the patient summary and oncologist report read it.
+
+    VAF, depth and the database ids are passed through untouched, so a stored
+    0 stays 0 and an unrecorded value stays None. The oncologist report reads
+    ``vaf`` for its low-VAF warnings, which never fired while it was missing.
+    """
+    return {
+        "gene": m.gene,
+        "mutation_type": m.mutation_type,
+        "hgvs_notation": m.hgvs_notation,
+        "classification": str(m.classification.value) if m.classification else None,
+        "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
+        "is_targetable": m.is_targetable,
+        "alphamissense_score": m.alphamissense_score,
+        "vaf": m.vaf,
+        "depth": m.depth,
+        "clinvar_id": m.clinvar_id,
+        "cosmic_id": m.cosmic_id,
+        # None means this variant's lookup state was never recorded, which
+        # is not the same as a lookup that succeeded and found nothing (F3).
+        "evidence_lookup_status": (
+            m.evidence_lookup_status.value if m.evidence_lookup_status else None
+        ),
+    }
 
 
 @router.get("/{submission_id}", response_model=ResultsResponse)
@@ -59,11 +88,41 @@ async def get_results(
     if not submission:
         raise not_found_error(request, "Submission not found.")
 
-    if submission.status.value not in ("complete",):
+    if submission.status.value != "complete" or not qc_allows_recommendations(submission.sample_qc):
+
+        qc = qc_payload_for_api(submission.sample_qc)
+        failed = submission.status == SubmissionStatus.failed
+        specific_failure = (
+            failed
+            and submission.failure_reason
+            and submission.failure_reason != QC_WITHHELD_REASON
+        )
+        qc_withheld = not specific_failure and (
+            submission.status.value == "complete"
+            or failed
+            and (qc["assessed"] or submission.vcf_s3_key is not None)
+        )
+        if specific_failure:
+            message = submission.failure_reason
+        elif qc_withheld:
+            reasons = qc.get("warnings") or []
+            message = (
+                "Quality control did not establish that this sample can be "
+                "interpreted. Drug rankings were withheld."
+            )
+            if reasons:
+                message += " " + "; ".join(reasons)
+        elif failed:
+            message = "The analysis stopped before it finished. Please submit the sample again."
+        else:
+            message = "Analysis is still in progress. No local fallback result is generated in truth-only mode."
         return {
             "submission_id": submission_id,
-            "status": submission.status,
-            "message": "Analysis is still in progress. No local fallback result is generated in truth-only mode.",
+            "status": "failed" if qc_withheld else submission.status,
+            "message": message,
+            "sample_qc": qc,
+            "recommendation_state": "withheld_qc" if qc_withheld else None,
+            "intended_use": intended_use_payload(),
         }
 
     result = submission.result
@@ -95,24 +154,7 @@ async def get_results(
         "insufficient_genomic_signal"
     )
 
-    # Build mutation summary list for report generators
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
 
     # Sections that were requested but could not be built. Empty on the normal
     # path. A reader must be able to tell "this section has nothing to say" from
@@ -173,8 +215,6 @@ async def get_results(
             )
             generation_errors.append("oncologist_report")
 
-    from services.sample_qc import qc_payload_for_api
-
     return {
         "submission_id": submission_id,
         "cancer_type": submission.cancer_type,
@@ -186,7 +226,11 @@ async def get_results(
         # names, has_targetable_mutation and per-mutation OncoKB levels with
         # nothing in the response saying what produced them.
         "intended_use": intended_use_payload(
-            clinician_reviewed=bool(result.oncologist_reviewed) if result else False
+            clinician_reviewed=bool(
+                result and result.oncologist_reviewed
+                and result.oncologist_approved is True
+                and result.oncologist_reviewed_at is not None
+            )
         ),
         # The QC verdict stopped at the rendered report until now, so no API
         # consumer could tell a clean sample from a flagged one.
@@ -211,6 +255,8 @@ async def get_results(
         "cosmic_sample_count": result.cosmic_sample_count if result else None,
         "oncologist_reviewed": result.oncologist_reviewed if result else False,
         "oncologist_notes": result.oncologist_notes if result else None,
+        "oncologist_approved": result.oncologist_approved if result else None,
+        "oncologist_reviewed_at": result.oncologist_reviewed_at if result else None,
         "custom_drug_possible": custom_drug_possible,
         "custom_drug_reason": custom_drug_reason,
         # Empty on the normal path. Names any section that was requested and
@@ -228,6 +274,10 @@ async def get_results(
                 "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
                 "is_targetable": m.is_targetable,
                 "alphamissense_score": m.alphamissense_score,
+                "vaf": m.vaf,
+                "depth": m.depth,
+                "clinvar_id": m.clinvar_id,
+                "cosmic_id": m.cosmic_id,
                 "evidence_lookup_status": (
                     m.evidence_lookup_status.value if m.evidence_lookup_status else None
                 ),
@@ -263,9 +313,16 @@ async def get_all_submissions(
         {
             "submission_id": s.id,
             "cancer_type": s.cancer_type,
-            "status": s.status,
+            "status": (
+                "failed" if s.status.value == "complete"
+                and not qc_allows_recommendations(s.sample_qc) else s.status
+            ),
             "submitted_at": s.submitted_at,
             "completed_at": s.completed_at,
+            "progress_pct": s.progress_pct,
+            "failure_reason": (
+                s.failure_reason if s.status == SubmissionStatus.failed else None
+            ),
         }
         for s in submissions
     ]
@@ -299,6 +356,8 @@ async def _get_verified_submission(
         raise not_found_error(request, "Submission not found.")
     if submission.status.value != "complete":
         raise conflict_error(request, "Analysis not yet complete.")
+    if not qc_allows_recommendations(submission.sample_qc):
+        raise conflict_error(request, "Quality control did not permit a report; recommendations are withheld.")
     return submission
 
 
@@ -324,23 +383,7 @@ async def download_patient_letter_pdf(
     submission = await _get_verified_submission(request, submission_id, db, token_payload)
     result = submission.result
     mutations = submission.mutations
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
     ranked = (result.ranked_candidates if result and hasattr(result, "ranked_candidates") else None) or []
     ps = generate_patient_summary(
         ranked_candidates=ranked,
@@ -379,23 +422,7 @@ async def download_oncologist_report_pdf(
     submission = await _get_verified_submission(request, submission_id, db, token_payload)
     result = submission.result
     mutations = submission.mutations
-    mutation_list = [
-        {
-            "gene": m.gene,
-            "mutation_type": m.mutation_type,
-            "hgvs_notation": m.hgvs_notation,
-            "classification": str(m.classification.value) if m.classification else None,
-            "oncokb_level": str(m.oncokb_level.value) if m.oncokb_level else None,
-            "is_targetable": m.is_targetable,
-            "alphamissense_score": m.alphamissense_score,
-            # None means this variant's lookup state was never recorded, which
-            # is not the same as a lookup that succeeded and found nothing (F3).
-            "evidence_lookup_status": (
-                m.evidence_lookup_status.value if m.evidence_lookup_status else None
-            ),
-        }
-        for m in mutations
-    ]
+    mutation_list = [_mutation_summary(m) for m in mutations]
     ranked = (result.ranked_candidates if result and hasattr(result, "ranked_candidates") else None) or []
     onc_report = generate_oncologist_report(
         ranked_candidates=ranked,
