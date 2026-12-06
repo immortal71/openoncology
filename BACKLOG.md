@@ -107,6 +107,18 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 
 ## Needs human decision
 
+### OO-48: Live reviewer deployment withholds rankings for small, unannotated-by-us VCFs
+- **Why**: Live smoke test on 2026-12-06 against the Render free deployment. Intake accepts uploads. `samples/egfr_t790m_demo.vcf` (2 variants, pre-annotated, DP 133-155) still ends as `failed` with `recommendation_state` `withheld_qc` and `qc_verdict` WARN. `qc_allows_recommendations` in `api/services/sample_qc.py` returns true only for PASS, so any WARN withholds. Four warnings fired: the "annotation was not performed by OpenOncology" notice, a moderate FFPE signal (reported twice) and the called-loci-only depth caveat. A reviewer therefore sees no ranking for a realistic sample.
+- **Decision for the QC owner (cofounder)**: whether WARN should withhold, whether the annotation notice and the called-loci depth caveat should raise the verdict at all, and whether reviewers should see rankings marked provisional. Do not change thresholds without that decision.
+- **Not done**: no QC code or threshold was touched. The results page now explains next steps for withheld and failed cases (#247).
+- **Risk**: scientific
+
+### OO-49: Dependency PRs held for a human
+- **#201 stripe 15 to 16**: payments and webhook code uses `stripe.error` and `stripe.Webhook`; needs a test against Stripe test mode before merging.
+- **#205 Flecto action 4.3.0 to 4.4.2**: the workflow comment says `flecto-version` is bumped by hand alongside the SHA; change both together.
+- **#198 chemotherapy coincidences in gene matching (OO-28)**: ranking path.
+- **Risk**: not scientific except #198
+
 ### OO-46: Withdrawn drugs (infigratinib and mobocertinib) can still rank as `fda_approved`
 - **Why**: `_LEVEL_TABLE` in `api/services/oncokb_evidence.py` maps infigratinib to `LEVEL_2` for `("FGFR2", "FUSION")`, `("FGFR3", "FUSION")` and `("FGFR1", "AMPLIFICATION")`, and LEVEL_1/2 become tier `fda_approved`. Its US approval was withdrawn. Worse, deleting curated entries does not remove a drug: `api/static/oncokb_actionable_variants_cache.txt` (the OncoKB dump) lists **Infigratinib** (FGFR2 fusions, cholangiocarcinoma) and **Mobocertinib** (EGFR exon 20 insertion, NSCLC) at `LEVEL_1`, and `ensure_oncokb_table_loaded` / `_bootstrap_oncokb_public_table` merge the dump under the curated table. So mobocertinib, which CLAUDE.md says must not be recommended and whose comment says "removed from all entries", re-enters through the dump.
 - **Proposed change** (agent edit blocked by the protected-path policy on 2026-12-05; apply with `OO_GUARD_OFF=1` in the primary checkout):
