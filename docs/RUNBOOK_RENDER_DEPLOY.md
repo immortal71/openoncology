@@ -67,6 +67,19 @@ curl -s -X POST https://<api>.onrender.com/api/auth/invite \
 
 Then submit a synthetic annotated VCF from `samples/` through the site.
 
+## Case intake switch
+
+Production refuses every upload with `503 Case intake is not enabled for this
+deployment` unless `CASE_UPLOAD_ENABLED=true`. The free Blueprint sets it to
+`true` because the deployment is invite-only: `AUTH_MODE=invite` means nobody
+reaches `/api/submit/` without a code you issued. Set it to `false` in the
+Render Environment tab and redeploy to close intake immediately without
+touching codes.
+
+Leave it on only while the invite list is small and every reviewer has agreed
+to use synthetic or consented data. The deployment has no backup of patient
+data (OO-12), no annotation outside submitted VCFs (OO-41) and no BAA.
+
 ## One invite code per reviewer
 
 Give each reviewer their own code, so their cases stay separate and one person
