@@ -50,6 +50,11 @@ class Submission(Base):
     # 0–100 progress percentage updated by workers for live progress bar
     progress_pct: Mapped[int] = mapped_column(default=0)
 
+    # Set with status=failed by workers/_failure.py. Always one of the fixed
+    # user-facing sentences defined there, never exception text, which can carry
+    # paths, credentials or patient data. Null when the submission has not failed.
+    failure_reason: Mapped[str] = mapped_column(String(255), nullable=True)
+
     # Sample QC verdict from services/sample_qc.py: FFPE artefact signal,
     # tumour purity, coverage. Written by the genomic worker, read by the
     # oncologist report. NULL means QC was not assessed, which is deliberately

@@ -74,6 +74,7 @@ class TestRepurposingRoute:
             patient_id=seeded_patient.id,
             cancer_type="Lung adenocarcinoma",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(submission)
         await db_session.flush()
@@ -121,6 +122,7 @@ class TestRepurposingRoute:
             patient_id=seeded_patient.id,
             cancer_type="Breast",
             status=SubmissionStatus.complete,
+            sample_qc={"qc_verdict": "PASS", "warnings": []},
         )
         db_session.add(submission)
         await db_session.flush()

@@ -403,7 +403,7 @@ class SampleQCReport:
     ffpe: FFPEReport
     tumour_purity: TumourPurityEstimate
     coverage: CoverageSummary
-    verdict: str   # "PASS", "WARN", "FAIL"
+    verdict: str   # "PASS", "WARN", "FAIL", or "INDETERMINATE" when there is nothing to assess
     verdict_reasons: list[str]
     actionable_recommendations: list[str]
     # TMB / MSI are computed lazily from mutations; None until integrated
@@ -455,8 +455,26 @@ def run_sample_qc(vcf_path: str | Path) -> SampleQCReport:
     elif coverage.coverage_adequacy == "LOW":
         warn_reasons.append(f"Low median coverage ({coverage.median_depth}x)")
 
+    if not records:
+        warn_reasons.append(
+            "No variants were reported: the VCF contains no variant records, so it "
+            "alone cannot establish whether the target regions were adequately covered."
+        )
+        recommendations.append(
+            "Confirm the file is the intended call set before treating this as a negative result."
+        )
+    elif not pass_variants:
+        warn_reasons.append("No variant passed the caller filters.")
+    if coverage.n_variants_with_depth == 0:
+        warn_reasons.append(
+            "No called-variant read depths were available; sample coverage "
+            "could not be assessed."
+        )
+
     if fail_reasons:
         verdict = "FAIL"
+    elif not records or not pass_variants or coverage.n_variants_with_depth == 0:
+        verdict = "INDETERMINATE"
     elif warn_reasons:
         verdict = "WARN"
     else:
@@ -525,6 +543,10 @@ def sample_qc_to_report_dict(report: SampleQCReport) -> dict:
             f"Coverage {report.coverage.coverage_adequacy.lower().replace('_', ' ')}: "
             f"{report.coverage.fraction_below_30x:.0%} of variants below 30x"
         )
+    warnings.append(
+        "Depth statistics cover called variant loci only; coverage of regions "
+        "without reported variants was not assessed."
+    )
 
     return {
         "qc_verdict": report.verdict,
@@ -541,12 +563,21 @@ def sample_qc_to_report_dict(report: SampleQCReport) -> dict:
         "ffpe_score": report.ffpe.ffpe_score,
         "ffpe_confidence": report.ffpe.confidence,
         "coverage_adequacy": report.coverage.coverage_adequacy,
+        "coverage_scope": "called_variant_loci_only",
     }
 
 
 # Verdict reported when a submission carries no stored QC at all. Distinct from
 # every real verdict so no consumer can map it onto "PASS" by accident.
 QC_NOT_ASSESSED = "NOT_ASSESSED"
+
+
+def qc_allows_recommendations(stored: dict | None) -> bool:
+    return bool(
+        isinstance(stored, dict)
+        and stored.get("qc_verdict") == "PASS"
+        and stored.get("assessed") is not False
+    )
 
 
 def qc_payload_for_api(stored: dict | None) -> dict:
@@ -562,7 +593,10 @@ def qc_payload_for_api(stored: dict | None) -> dict:
         return {"qc_verdict": QC_NOT_ASSESSED, "assessed": False, "warnings": []}
 
     payload = dict(stored)
-    payload["assessed"] = True
     payload.setdefault("qc_verdict", QC_NOT_ASSESSED)
+    payload["assessed"] = (
+        payload["qc_verdict"] in {"PASS", "WARN", "FAIL", "INDETERMINATE"}
+        and payload.get("assessed") is not False
+    )
     payload["warnings"] = list(payload.get("warnings") or [])
     return payload

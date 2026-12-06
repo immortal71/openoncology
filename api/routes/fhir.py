@@ -25,7 +25,8 @@ from models.patient import Patient
 from models.submission import Submission
 from routes.auth import get_current_patient
 from services.fhir_export import build_diagnostic_report, build_observation
-from utils.http import not_found_error
+from services.sample_qc import qc_allows_recommendations
+from utils.http import conflict_error, not_found_error
 from middleware.rate_limit import limiter, READ_LIMIT
 
 router = APIRouter(prefix="/api/fhir", tags=["fhir"])
@@ -61,6 +62,8 @@ async def get_diagnostic_report(
 
     if not submission:
         raise not_found_error(request, "Submission not found or access denied.")
+    if submission.result and not qc_allows_recommendations(submission.sample_qc):
+        raise conflict_error(request, "Quality control did not permit export of this result.")
 
     patient = (await db.execute(
         select(Patient).where(Patient.keycloak_id == keycloak_id)
@@ -114,7 +117,13 @@ async def get_observation(
     # letting the parameter fall back to its default.
     submission = getattr(mutation, "submission", None)
     result = getattr(submission, "result", None) if submission else None
-    reviewed = bool(getattr(result, "oncologist_reviewed", False)) if result else False
+    reviewed = bool(
+        qc_allows_recommendations(submission.sample_qc if submission else None)
+        and result
+        and getattr(result, "oncologist_reviewed", False)
+        and getattr(result, "oncologist_approved", None) is True
+        and getattr(result, "oncologist_reviewed_at", None) is not None
+    )
 
     observation = build_observation(mutation, clinician_reviewed=reviewed)
 

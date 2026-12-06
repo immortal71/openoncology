@@ -21,7 +21,7 @@ export default defineConfig({
       provider: "v8",
       reportsDirectory: "./coverage",
       include: ["lib/**/*.ts"],
-      exclude: ["lib/demo-data.ts", "lib/mosaic-cases.ts", "lib/**/*.test.ts"],
+      exclude: ["lib/demo-data.ts", "lib/**/*.test.ts"],
     },
   },
 });

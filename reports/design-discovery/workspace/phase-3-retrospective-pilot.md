@@ -1,0 +1,11 @@
+# Phase 3 · Retrospective workflow pilot
+
+**Status: awaiting site and reviewers.** The clinical lead selects 20–30 consecutive de-identified archived cases and freezes the build, evidence date, usual-practice comparator and scoring criteria before review. Record exclusions and processing failures. Keep case materials at the site. The earlier [historical concordance study](../../../docs/REAL_PATIENT_CONCORDANCE_PILOT_2026-07-28.md) measures agreement with historical prescriptions; it contains no observed sessions with this interface.
+
+Two practicing oncology reviewers work independently. For each case, one uses usual practice and the other uses the workspace. Alternate assignments using a prespecified balanced order. Neither sees the other reader's answers. A molecular reviewer adjudicates against the original case and evidence packet, retaining disagreements, missing information and both first answers.
+
+Start timing at first access to the assigned packet. Stop when the reader completes the handoff. Record any timeout, missing handoff or failed run against its assigned case. Capture the case and candidate identity, QC and withholding decision, matched variant, source limits, interpretation of the score, and exported document. Correct withholding or an empty result means no candidate export is expected.
+
+**Proposed gates.** Every candidate PDF must identify the correct case and drug; report both the number correct and the number of expected exports missing. At least 90% of assigned source and limit questions must be correct unaided, counting unanswered questions as misses. Pause on a wrong case, missed withholding or failed QC, or unsupported clinical attribution. Record the cause, correction and retest. Zero unresolved critical errors are required. For fully observed case pairs compute the median percentage reduction in review time relative to usual practice, and report the number of missing pairs alongside it. A 20% reduction is the investor hypothesis. Report all denominators, including withdrawals and failures, before any conclusion. The clinical site decides whether to advance beyond research use.
+
+Use the [scoring sheet](phase-3-pilot-scoring.md) for each assigned case. No one has been enrolled in this pilot.

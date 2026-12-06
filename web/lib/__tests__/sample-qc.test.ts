@@ -12,6 +12,9 @@ describe("presentSampleQC", () => {
     expect(presentSampleQC({ qc_verdict: "PASS", assessed: true }).tone).toBe("pass");
     expect(presentSampleQC({ qc_verdict: "WARN", assessed: true }).tone).toBe("warn");
     expect(presentSampleQC({ qc_verdict: "FAIL", assessed: true }).tone).toBe("fail");
+    const inconclusive = presentSampleQC({ qc_verdict: "INDETERMINATE", assessed: true });
+    expect(inconclusive.tone).toBe("warn");
+    expect(inconclusive.label).toBe("Sample QC inconclusive");
   });
 
   it("accepts a lowercase verdict", () => {
@@ -55,6 +58,8 @@ describe("presentSampleQC", () => {
     const p = presentSampleQC({ qc_verdict: "PASS", assessed: true });
     expect(p.assessed).toBe(true);
     expect(TONE_CLASSES[p.tone]).toContain("green");
+    expect(presentSampleQC({ qc_verdict: "PASS", assessed: true, coverage_scope: "called_variant_loci_only" }).label)
+      .toBe("Called-variant checks passed");
   });
 });
 

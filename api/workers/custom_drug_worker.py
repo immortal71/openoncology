@@ -204,7 +204,7 @@ def build_custom_drug_brief(self, drug_request_id: str):
             req = db.get(__import__('models.bid', fromlist=['DrugRequest']).DrugRequest, drug_request_id)
             if req:
                 req.discovery_status = __import__('models.bid', fromlist=['DiscoveryStatus']).DiscoveryStatus.failed
-                req.discovery_error = str(exc)
+                req.discovery_error = type(exc).__name__
                 req.discovery_completed_at = datetime.now(UTC).replace(tzinfo=None)
                 db.flush()
         raise self.retry(exc=exc)

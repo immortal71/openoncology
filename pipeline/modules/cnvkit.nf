@@ -25,7 +25,8 @@
 process CNVKIT {
     tag "${tumour_bam.simpleName}"
     label "process_medium"
-    container "etal/cnvkit:0.9.10"
+    // etal/cnvkit:0.9.10, resolved 2026-12-05
+    container "etal/cnvkit@sha256:04073b148768c1f1c48566ed0587f05ec66fbc71b0d7873c33da891c59e9051d"
 
     input:
     path tumour_bam
