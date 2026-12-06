@@ -179,6 +179,13 @@ def test_free_blueprint_stamps_unannotated_acceptance_explicitly(free):
     assert _free_env(free)["ALLOW_PREANNOTATED_VCF"]["value"] == "true"
 
 
+def test_free_blueprint_opens_intake_only_for_invited_reviewers(free):
+    env = _free_env(free)
+    assert env["CASE_UPLOAD_ENABLED"]["value"] == "true"
+    assert env["AUTH_MODE"]["value"] == "invite"
+    assert "generateValue" in env["INVITE_CODES"]
+
+
 def test_free_blueprint_data_stores_are_private(free):
     for db in free["databases"]:
         assert db["ipAllowList"] == []
