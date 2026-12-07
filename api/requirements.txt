@@ -7,7 +7,7 @@ asyncpg==0.32.0
 psycopg2-binary==2.9.13
 alembic==1.20.0
 celery[redis]==5.7.0
-redis==6.4.0
+redis==8.2.0
 PyJWT[crypto]==2.15.1
 passlib[bcrypt]==1.7.4
 python-multipart==0.0.32
