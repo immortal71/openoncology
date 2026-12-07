@@ -28,7 +28,7 @@ python-dotenv==1.2.4
 # Pinned like everything else: an unpinned floor means CI and production can
 # resolve different versions on different days, so a green build stops being
 # evidence that the deployed set works.
-sentry-sdk[fastapi]==2.72.0
+sentry-sdk[fastapi]==3.0.2
 prometheus-fastapi-instrumentator==8.1.0
 structlog==26.1.0
 
