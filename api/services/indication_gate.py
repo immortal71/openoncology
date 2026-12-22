@@ -91,6 +91,17 @@ def _r(drugs, contexts, **kw) -> IndicationRule:
 _PARP = ("olaparib", "niraparib", "rucaparib", "talazoparib")
 _KIT_PDGFRA_TKIS = ("avapritinib", "ripretinib", "imatinib", "sunitinib", "regorafenib")
 
+_BRCA_PARP_RULES: tuple[IndicationRule, ...] = (
+    _r(("olaparib", "talazoparib"), {"BREAST"},
+       basis="FDA labels: germline BRCA-mutated HER2-negative breast cancer"),
+    _r(("olaparib", "niraparib", "rucaparib"), {"OVARIAN"},
+       basis="FDA labels: BRCA-mutated ovarian cancer (maintenance and later-line)"),
+    _r(("olaparib", "niraparib", "rucaparib", "talazoparib"), {"PROSTATE"},
+       basis="FDA labels: BRCA-mutated metastatic prostate cancer"),
+    _r(("olaparib",), {"PANCREATIC"},
+       basis="FDA label: germline BRCA-mutated pancreatic cancer (POLO)"),
+)
+
 _RULES: dict[str, tuple[IndicationRule, ...]] = {
     "ALK": (
         _r(("alectinib", "brigatinib", "ceritinib", "lorlatinib"), {"NSCLC", "ALCL"},
@@ -197,10 +208,8 @@ _RULES: dict[str, tuple[IndicationRule, ...]] = {
     "FGFR3": (
         _r(("erdafitinib",), {"BLADDER"}, basis="FDA label: FGFR3-altered urothelial cancer"),
     ),
-    "BRCA1": (_r(_PARP, {"BREAST", "OVARIAN", "PROSTATE", "PANCREATIC"},
-                 basis="FDA labels: BRCA-mutated breast, ovarian, prostate, pancreatic"),),
-    "BRCA2": (_r(_PARP, {"BREAST", "OVARIAN", "PROSTATE", "PANCREATIC"},
-                 basis="FDA labels: BRCA-mutated breast, ovarian, prostate, pancreatic"),),
+    "BRCA1": _BRCA_PARP_RULES,
+    "BRCA2": _BRCA_PARP_RULES,
 }
 
 _EXTRA_CONTEXTS: tuple[tuple[re.Pattern[str], str], ...] = (

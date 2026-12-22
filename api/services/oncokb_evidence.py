@@ -307,8 +307,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
         "gefitinib": "LEVEL_R1",
         "afatinib": "LEVEL_R1",
         "dacomitinib": "LEVEL_R2",
-        "cetuximab": "LEVEL_R1",
-        "panitumumab": "LEVEL_R1",
     },
     # Exon 20 insertion — resistance to all classical EGFR TKIs.
     # FDA-approved agents: amivantamab (CHRYSALIS, 2021), sunvozertinib (PAPILLON, 2024).
@@ -333,10 +331,10 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
         "erlotinib": "LEVEL_2",
     },
     ("EGFR", "AMPLIFICATION"): {
-        "cetuximab": "LEVEL_1",
-        "panitumumab": "LEVEL_1",
-        "erlotinib": "LEVEL_2",
-        "gefitinib": "LEVEL_2",
+        "cetuximab": "LEVEL_3B",
+        "panitumumab": "LEVEL_3B",
+        "erlotinib": "LEVEL_3B",
+        "gefitinib": "LEVEL_3B",
     },
     # ── BRAF ──────────────────────────────────────────────────────────────────
     # BRAF V600E: vemurafenib (BRIM-3), dabrafenib (BREAK-3), trametinib (METRIC),
@@ -354,7 +352,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     },
     ("BRAF", "V600E-CRC"): {
         "encorafenib": "LEVEL_1",
-        "binimetinib": "LEVEL_1",
+        "binimetinib": "LEVEL_3A",
         "cetuximab": "LEVEL_1",
     },
     # ── NRAS ──────────────────────────────────────────────────────────────────
@@ -891,7 +889,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("PIK3CA", "H1047L"): {"alpelisib": "LEVEL_1", "inavolisib": "LEVEL_1"},
     ("PIK3CA", "E545A"):  {"alpelisib": "LEVEL_1"},
     ("PIK3CA", "E545K"):  {"alpelisib": "LEVEL_1", "inavolisib": "LEVEL_1", "capivasertib": "LEVEL_1", "copanlisib": "LEVEL_3A"},  # CAPItello-291
-    ("PIK3CA", "Q546K"):  {"alpelisib": "LEVEL_2"},
 
     # ── ESR1 additional resistance/ligand-binding mutations ───────────────────
     # Elacestrant LEVEL_1 for all ESR1 LBD mutations (EMERALD used any LBD mut).
@@ -1041,23 +1038,22 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     # ── SMARCA4 — EZH2 synthetic lethality ───────────────────────────────────
     # SMARCA4 loss creates dependency on EZH2; tazemetostat active preclinically.
     # FDA-approved for EZH2 gain-of-function in FL, not directly for SMARCA4 loss.
-    ("SMARCA4", "LOSSOFFUNCTION"): {"tazemetostat": "LEVEL_3"},
-    ("SMARCA4", "Q555P"):            {"tazemetostat": "LEVEL_3"},
-    ("SMARCA4", "R1192W"):           {"tazemetostat": "LEVEL_3"},
+    ("SMARCA4", "LOSSOFFUNCTION"): {"tazemetostat": "LEVEL_3B"},
+    ("SMARCA4", "Q555P"):            {"tazemetostat": "LEVEL_3B"},
+    ("SMARCA4", "R1192W"):           {"tazemetostat": "LEVEL_3B"},
 
     # ── ARID1A — synthetic lethality ─────────────────────────────────────────
     # ARID1A loss creates dependency on HDAC2 and ARID1B; olaparib combinations.
-    ("ARID1A", "LOSSOFFUNCTION"): {"olaparib": "LEVEL_3", "tazemetostat": "LEVEL_3"},
-    ("ARID1A", "Q456*"):            {"olaparib": "LEVEL_3"},
+    ("ARID1A", "LOSSOFFUNCTION"): {"olaparib": "LEVEL_3B", "tazemetostat": "LEVEL_3B"},
+    ("ARID1A", "Q456*"):            {"olaparib": "LEVEL_3B"},
 
     # ── CDKN2A — CDK4/6 inhibitor indication ────────────────────────────────
     # p16 loss deregulates CDK4/6; CDK4/6i can restore cycle control.
-    ("CDKN2A", "LOSS"):             {"palbociclib": "LEVEL_3", "ribociclib": "LEVEL_3", "abemaciclib": "LEVEL_3"},
-    ("CDKN2A", "P114L"):            {"palbociclib": "LEVEL_3"},
-    ("CDKN2A", "HOMOZYGOUSDELETION"): {"palbociclib": "LEVEL_3", "abemaciclib": "LEVEL_3"},
+    ("CDKN2A", "LOSS"):             {"palbociclib": "LEVEL_3B", "ribociclib": "LEVEL_3B", "abemaciclib": "LEVEL_3B"},
+    ("CDKN2A", "P114L"):            {"palbociclib": "LEVEL_3B"},
+    ("CDKN2A", "HOMOZYGOUSDELETION"): {"palbociclib": "LEVEL_3B", "abemaciclib": "LEVEL_3B"},
 
     # ── CDK4 amplification — CDK4/6 inhibitor ────────────────────────────────
-    ("CDK4", "AMPLIFICATION"):      {"palbociclib": "LEVEL_2", "ribociclib": "LEVEL_2", "abemaciclib": "LEVEL_2"},
 
     # ── RB1 — predictive of CDK4/6 inhibitor resistance ─────────────────────
     # RB1 loss is required for CDK4/6 pathway activity; predicts resistance.
@@ -1071,11 +1067,11 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("MAP2K2", "P298L"):            {"trametinib": "LEVEL_2"},
 
     # ── RAF1 — RAS/MAPK pathway fusion/amplification ─────────────────────────
-    ("RAF1", "AMPLIFICATION"):      {"sorafenib": "LEVEL_3"},
-    ("RAF1", "S257L"):              {"trametinib": "LEVEL_3"},
+    ("RAF1", "AMPLIFICATION"):      {"sorafenib": "LEVEL_3B"},
+    ("RAF1", "S257L"):              {"trametinib": "LEVEL_3B"},
 
     # ── NF2 — merlin loss; mTOR/FAK pathway ──────────────────────────────────
-    ("NF2", "LOSSOFFUNCTION"):     {"everolimus": "LEVEL_3"},  # defactinib investigational; everolimus has FDA use in NF2-related tumors
+    ("NF2", "LOSSOFFUNCTION"):     {"everolimus": "LEVEL_3B"},  # defactinib investigational; everolimus has FDA use in NF2-related tumors
 
     # ── PTPN11 (SHP2) — allosteric SHP2 inhibitors ───────────────────────────
     ("PTPN11", "E76K"):             {},  # tnb-2814 and rmcc-4630 are not real FDA-approved drugs
@@ -1089,9 +1085,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("KRAS", "G13D"):               {"cetuximab": "LEVEL_R1", "panitumumab": "LEVEL_R1"},
 
     # ── NRAS Q61K — MEK inhibitor (same as Q61R/Q61L) ────────────────────────
-    ("NRAS", "Q61K"):               {"binimetinib": "LEVEL_2", "trametinib": "LEVEL_3"},
-    ("NRAS", "Q61L"):               {"binimetinib": "LEVEL_2"},
-    ("NRAS", "Q61H"):               {"binimetinib": "LEVEL_2"},
 
     # ── HRAS G13R — same class as Q61R (tipifarnib investigational, not FDA-approved) ─
     ("HRAS", "G13R"):               {},
@@ -1109,11 +1102,11 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
 
     # ── ERBB3 (HER3) — patritumab deruxtecan ────────────────────────────────
     ("ERBB3", "AMPLIFICATION"):     {"patritumab-deruxtecan": "LEVEL_3B"},
-    ("ERBB3", "V104L"):             {"patritumab-deruxtecan": "LEVEL_3"},
+    ("ERBB3", "V104L"):             {"patritumab-deruxtecan": "LEVEL_3B"},
 
     # ── ERBB4 (HER4) — neratinib activity in HER4-altered tumours ────────────
-    ("ERBB4", "AMPLIFICATION"):     {"neratinib": "LEVEL_3"},
-    ("ERBB4", "E452K"):             {"neratinib": "LEVEL_3"},
+    ("ERBB4", "AMPLIFICATION"):     {"neratinib": "LEVEL_3B"},
+    ("ERBB4", "E452K"):             {"neratinib": "LEVEL_3B"},
 
     # ── BRCA1 additional splice variants ─────────────────────────────────────
     ("BRCA1", "5382INSC"):          {"olaparib": "LEVEL_1", "rucaparib": "LEVEL_2", "niraparib": "LEVEL_2"},
@@ -1129,12 +1122,11 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("RAD51D", "PATHOGENIC"):       {"olaparib": "LEVEL_2", "niraparib": "LEVEL_2"},
 
     # ── CHEK2 — germline, moderate HR deficiency ──────────────────────────────
-    ("CHEK2", "I157T"):             {"olaparib": "LEVEL_3"},
-    ("CHEK2", "1100DELC"):         {"olaparib": "LEVEL_3"},
+    ("CHEK2", "I157T"):             {"olaparib": "LEVEL_3B"},
+    ("CHEK2", "1100DELC"):         {"olaparib": "LEVEL_3B"},
 
     # ── PTEN additional variants ─────────────────────────────────────────────
     # PTEN loss activates PI3K/AKT; PI3K inhibitors apply.
-    ("PTEN", "LOSS"):               {"alpelisib": "LEVEL_2", "idelalisib": "LEVEL_3", "capivasertib": "LEVEL_2"},
     ("PTEN", "HOMOZYGOUSDELETION"): {"alpelisib": "LEVEL_2", "capivasertib": "LEVEL_2"},
     ("PTEN", "R130Q"):              {"alpelisib": "LEVEL_2"},
     ("PTEN", "R233*"):              {"alpelisib": "LEVEL_2"},
@@ -1154,21 +1146,21 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("PIK3CA", "G1049R"):           {"alpelisib": "LEVEL_2", "inavolisib": "LEVEL_2"},
 
     # ── mTOR additional hotspots ─────────────────────────────────────────────
-    ("MTOR", "S2215F"):             {"everolimus": "LEVEL_3", "temsirolimus": "LEVEL_3"},
-    ("MTOR", "L1460P"):             {"everolimus": "LEVEL_3"},
+    ("MTOR", "S2215F"):             {"everolimus": "LEVEL_3B", "temsirolimus": "LEVEL_3B"},
+    ("MTOR", "L1460P"):             {"everolimus": "LEVEL_3B"},
 
     # ── JAK1 — ruxolitinib in MPNs with JAK1 mutations ───────────────────────
     ("JAK1", "V658F"):              {"ruxolitinib": "LEVEL_2", "fedratinib": "LEVEL_2"},
-    ("JAK1", "A634D"):              {"ruxolitinib": "LEVEL_3"},
+    ("JAK1", "A634D"):              {"ruxolitinib": "LEVEL_3B"},
 
     # ── STAT3 — navitoclax + JAK inhibitor combos ────────────────────────────
-    ("STAT3", "GAINOFFUNCTION"):   {"ruxolitinib": "LEVEL_3"},
-    ("STAT3", "Y640F"):             {"ruxolitinib": "LEVEL_3"},
+    ("STAT3", "GAINOFFUNCTION"):   {"ruxolitinib": "LEVEL_3B"},
+    ("STAT3", "Y640F"):             {"ruxolitinib": "LEVEL_3B"},
 
     # ── ABL1 additional resistance mutations ─────────────────────────────────
     # Asciminib specifically targets T315I (myristoyl pocket inhibitor)
-    ("ABL1", "V299L"):              {"dasatinib": "LEVEL_R1", "bosutinib": "LEVEL_1", "asciminib": "LEVEL_2"},
-    ("ABL1", "F317L"):              {"nilotinib": "LEVEL_R1", "bosutinib": "LEVEL_1", "asciminib": "LEVEL_2"},
+    ("ABL1", "V299L"):              {"dasatinib": "LEVEL_R1", "bosutinib": "LEVEL_R1", "nilotinib": "LEVEL_2", "asciminib": "LEVEL_2"},
+    ("ABL1", "F317L"):              {"dasatinib": "LEVEL_R1", "nilotinib": "LEVEL_2", "bosutinib": "LEVEL_2", "asciminib": "LEVEL_2"},
     ("ABL1", "Y253H"):              {"imatinib": "LEVEL_R1", "dasatinib": "LEVEL_1", "asciminib": "LEVEL_2"},
 
     # ── FLT3 additional variants ─────────────────────────────────────────────
@@ -1211,10 +1203,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("NTRK3", "ETV6-NTRK3"):       {"larotrectinib": "LEVEL_1", "entrectinib": "LEVEL_1"},
 
     # ── RET additional fusions ───────────────────────────────────────────────
-    ("RET", "CCDC6-RET"):           {"selpercatinib": "LEVEL_1", "pralsetinib": "LEVEL_1"},
-    ("RET", "NCOA4-RET"):           {"selpercatinib": "LEVEL_1", "pralsetinib": "LEVEL_1"},
-    ("RET", "C634F"):               {"selpercatinib": "LEVEL_1", "cabozantinib": "LEVEL_2"},  # thyroid
-    ("RET", "M918T"):               {"selpercatinib": "LEVEL_1", "vandetanib": "LEVEL_1"},   # medullary TC
 
     # ── ROS1 additional fusions ──────────────────────────────────────────────
     # EZR-ROS1 already in primary table with lorlatinib=L1; remove duplicate that loses lorlatinib
@@ -1227,13 +1215,10 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("ALK", "L1196M"):              {"crizotinib": "LEVEL_R1", "alectinib": "LEVEL_1", "brigatinib": "LEVEL_1"},
 
     # ── MET amplification (high-level) ───────────────────────────────────────
-    ("MET", "AMPLIFICATION"):       {"capmatinib": "LEVEL_1", "tepotinib": "LEVEL_1", "crizotinib": "LEVEL_2"},
     ("MET", "Y1230H"):              {"capmatinib": "LEVEL_R1", "crizotinib": "LEVEL_R1"},  # acquired resistance
 
     # ── ESR1 additional resistance mutations ─────────────────────────────────
-    ("ESR1", "Y537N"):              {"fulvestrant": "LEVEL_R1", "elacestrant": "LEVEL_1", "lasofoxifene": "LEVEL_3"},
-    ("ESR1", "Y537C"):              {"fulvestrant": "LEVEL_R1", "elacestrant": "LEVEL_1"},
-    ("ESR1", "E380Q"):              {"fulvestrant": "LEVEL_R1", "elacestrant": "LEVEL_1"},
+    ("ESR1", "Y537C"):              {"elacestrant": "LEVEL_1"},
 
     # ── AR additional mutations ───────────────────────────────────────────────
     ("AR", "L702H"):                {"enzalutamide": "LEVEL_R1", "abiraterone": "LEVEL_R1"},
@@ -1244,12 +1229,9 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     # ── ERBB2 additional variants ────────────────────────────────────────────
     ("ERBB2", "Y772A775DUP"):       {"trastuzumab-deruxtecan": "LEVEL_2"},  # poziotinib removed (FDA-rejected 2022)
     ("ERBB2", "A775G776INSYVMA"):  {"trastuzumab-deruxtecan": "LEVEL_2"},
-    ("ERBB2", "L755S"):             {"lapatinib": "LEVEL_R1", "neratinib": "LEVEL_2"},
     ("ERBB2", "V777L"):             {"neratinib": "LEVEL_2", "afatinib": "LEVEL_2"},
 
     # ── EGFR additional variants ─────────────────────────────────────────────
-    ("EGFR", "G719S"):              {"afatinib": "LEVEL_2", "erlotinib": "LEVEL_2"},
-    ("EGFR", "G719C"):              {"afatinib": "LEVEL_2"},
     ("EGFR", "L747S"):              {"afatinib": "LEVEL_2"},
     ("EGFR", "A750P"):              {"osimertinib": "LEVEL_2"},
     ("EGFR", "C797S"):              {"osimertinib": "LEVEL_R1"},
@@ -1261,7 +1243,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
 
     # ── MAP2K1 additional variants ────────────────────────────────────────────
     ("MAP2K1", "F53L"):             {"trametinib": "LEVEL_2", "cobimetinib": "LEVEL_2"},
-    ("MAP2K1", "P387S"):            {"trametinib": "LEVEL_3"},
+    ("MAP2K1", "P387S"):            {"trametinib": "LEVEL_3B"},
 
     # ── BRAF non-V600 variants ───────────────────────────────────────────────
     ("BRAF", "L597V"):              {"trametinib": "LEVEL_2"},
@@ -1273,7 +1255,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("BRAF", "G466V"):              {"trametinib": "LEVEL_2"},
 
     # ── CCND1 amplification — CDK4/6i in ER+ breast ──────────────────────────
-    ("CCND1", "AMPLIFICATION"):     {"palbociclib": "LEVEL_1", "ribociclib": "LEVEL_1", "abemaciclib": "LEVEL_1"},
 
     # ── ATM additional mutations ─────────────────────────────────────────────
     ("ATM", "MISSENSE"):            {"olaparib": "LEVEL_2"},
@@ -1288,14 +1269,14 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("CD274", "AMPLIFICATION"):     {"pembrolizumab": "LEVEL_1", "nivolumab": "LEVEL_1", "atezolizumab": "LEVEL_1"},
 
     # ── SRC — dasatinib off-label in melanoma/TNBC ───────────────────────────
-    ("SRC", "AMPLIFICATION"):       {"dasatinib": "LEVEL_3"},
+    ("SRC", "AMPLIFICATION"):       {"dasatinib": "LEVEL_3B"},
 
     # ── EPHA2 — regofenib/dasatinib (TKI activity) ───────────────────────────
-    ("EPHA2", "AMPLIFICATION"):     {"dasatinib": "LEVEL_3"},
+    ("EPHA2", "AMPLIFICATION"):     {"dasatinib": "LEVEL_3B"},
 
     # ── MDM2/MDM4 amplification — MDM2 inhibitors ────────────────────────────
     ("MDM2", "AMPLIFICATION"):      {},  # milademetan/navtemadlin investigational, not FDA-approved
-    ("MDM4", "AMPLIFICATION"):      {"milademetan": "LEVEL_3"},
+    ("MDM4", "AMPLIFICATION"):      {"milademetan": "LEVEL_3B"},
 
     # ── TP53 — MDM2i only when MDM2 not amplified; otherwise ─────────────────
     # Wild-type TP53 is required for MDM2 inhibitors to work.
@@ -1348,23 +1329,23 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("BTK", "C481S"):               {"ibrutinib": "LEVEL_R1", "pirtobrutinib": "LEVEL_1", "venetoclax": "LEVEL_1"},
 
     # ── WT1 — azacitidine in AML ─────────────────────────────────────────────
-    ("WT1", "LOSSOFFUNCTION"):     {"azacitidine": "LEVEL_3"},
+    ("WT1", "LOSSOFFUNCTION"):     {"azacitidine": "LEVEL_3B"},
 
     # ── RNF43 — porcupine inhibitors in RSPO-translocation CRC ───────────────
     ("RNF43", "G659Vfs"):           {},  # wnt-974 investigational, not FDA-approved
 
     # ── FBXW7 — negative regulator; mTOR/CDK4/6 sensitivity ─────────────────
-    ("FBXW7", "LOSSOFFUNCTION"):   {"everolimus": "LEVEL_3"},
+    ("FBXW7", "LOSSOFFUNCTION"):   {"everolimus": "LEVEL_3B"},
 
     # ── BRIP1 — homologous recombination ─────────────────────────────────────
-    ("BRIP1", "PATHOGENIC"):        {"olaparib": "LEVEL_3", "niraparib": "LEVEL_3"},
+    ("BRIP1", "PATHOGENIC"):        {"olaparib": "LEVEL_3B", "niraparib": "LEVEL_3B"},
 
     # ── NBN (NBS1) — HR deficiency ───────────────────────────────────────────
-    ("NBN", "PATHOGENIC"):          {"olaparib": "LEVEL_3"},
+    ("NBN", "PATHOGENIC"):          {"olaparib": "LEVEL_3B"},
 
     # ── KDR (VEGFR2) — sunitinib/sorafenib ───────────────────────────────────
     ("KDR", "AMPLIFICATION"):       {"sunitinib": "LEVEL_2", "sorafenib": "LEVEL_2"},
-    ("KDR", "V297I"):               {"sunitinib": "LEVEL_3"},
+    ("KDR", "V297I"):               {"sunitinib": "LEVEL_3B"},
 
     # ── CTNNB1 (beta-catenin) — WNT pathway (wnt-974 investigational, no FDA-approved targeted agent) ──
     ("CTNNB1", "GAINOFFUNCTION"):  {},
@@ -1970,6 +1951,9 @@ def _merge_level_tables(
     """
     merged: dict[tuple[str, str], dict[str, str]] = {k: dict(v) for k, v in base.items()}
     for key, incoming_drugs in incoming.items():
+        if not incoming_drugs:
+            merged[key] = {}
+            continue
         if key not in merged:
             merged[key] = {}
         merged[key].update(incoming_drugs)
@@ -2233,7 +2217,6 @@ _ALTERATION_ALIASES: dict[str, str] = {
     "tmbhigh": "tmb-high",
     "v600ecrc": "v600e-crc",
     # generic loss/truncation harmonization for tumour-suppressor style cases
-    "loss": "truncation",
     "trunc": "truncation",
     "truncated": "truncation",
     # Copy-number word forms. These are spellings of the same call, not
@@ -2439,7 +2422,7 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
             "vemurafenib": "LEVEL_1",
         },
     },
-    # BRAF V600E CRC context (BEACON-CRC): encorafenib+cetuximab+binimetinib preferred.
+    # BRAF V600E CRC context (BEACON-CRC, BREAKWATER): encorafenib+cetuximab is the labelled regimen; binimetinib is not part of the label.
     # Melanoma monotherapy agents (vemurafenib, dabrafenib) have poor efficacy in CRC.
     (
         "BRAF",
@@ -2449,7 +2432,7 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
         "mode": "replace",
         "drugs": {
             "encorafenib": "LEVEL_1",
-            "binimetinib": "LEVEL_1",
+            "binimetinib": "LEVEL_3A",
             "cetuximab": "LEVEL_1",
         },
     },
@@ -3069,6 +3052,8 @@ def _normalise_cancer_context(cancer_type: Optional[str]) -> Optional[str]:
         return "PEDS_GLIOMA"
     if "glioma" in s or "glioblastoma" in s or "gbm" in s:
         return "GLIOMA"
+    if ("uveal melanoma" in s) or ("choroidal melanoma" in s) or ("ocular melanoma" in s):
+        return "UVEAL_MELANOMA"
     if "melanoma" in s:
         return "MELANOMA"
     if ("head and neck" in s) or ("oral" in s):
@@ -3077,7 +3062,7 @@ def _normalise_cancer_context(cancer_type: Optional[str]) -> Optional[str]:
         return "ENDOMETRIAL"
     if "neuroblastoma" in s:
         return "NEUROBLASTOMA"
-    if ("renal" in s) or ("rcc" in s):
+    if (("renal" in s) and ("adrenal" not in s)) or ("rcc" in s):
         return "RCC"
     if ("diffuse large b" in s) or ("dlbcl" in s):
         return "DLBCL"
@@ -3643,7 +3628,7 @@ def lookup_oncokb_level(gene: str, alteration: str, drug_name: str) -> Optional[
     if entry is None:
         # Try partial key variants
         for (g, a), drugs in _LEVEL_TABLE.items():
-            if g == gene_upper and alt_norm in a or a in alt_norm:
+            if g == gene_upper and (alt_norm in a or a in alt_norm):
                 entry = drugs
                 break
 
