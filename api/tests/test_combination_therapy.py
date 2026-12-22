@@ -150,3 +150,18 @@ def test_summary_trial_ids_are_list():
     summary = combinations_to_summary(combos)
     for item in summary:
         assert isinstance(item["trial_ids"], list)
+
+
+def test_crc_sotorasib_panitumumab_requires_colorectal_kras_and_both_drugs():
+    from api.services.combination_therapy import score_combinations
+
+    def names(combos):
+        return [tuple(c.drugs) for c in combos]
+
+    target = ("Sotorasib", "Panitumumab")
+    both = [{"drug_name": "Sotorasib"}, {"drug_name": "Panitumumab"}]
+    assert target in names(score_combinations(both, ["KRAS"], "Colorectal Cancer"))
+    assert target not in names(score_combinations([{"drug_name": "Sotorasib"}], ["KRAS"], "Non-Small Cell Lung Cancer"))
+    assert target not in names(score_combinations(both, ["KRAS"], "Non-Small Cell Lung Cancer"))
+    assert target not in names(score_combinations(both, ["APC"], "Colorectal Cancer"))
+    assert target not in names(score_combinations([{"drug_name": "Panitumumab"}], ["APC"], "Colorectal Cancer"))

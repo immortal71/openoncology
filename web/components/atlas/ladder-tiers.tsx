@@ -18,7 +18,7 @@ const LEVELS = [
 const GROUPS = [
   { tier: "Approved-drug evidence", note: "Mapped to approved drug indications" },
   { tier: "Weaker or off-label evidence", note: "Shown as repurposing candidates" },
-  { tier: "Resistance", note: "Blocks the drug from ranking" },
+  { tier: "Resistance", note: "Caps the score at 0.08" },
 ];
 
 const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";

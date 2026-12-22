@@ -6,6 +6,7 @@ import { downloadCaseReport } from "@/lib/pdf-report";
 import { VariantMeasurements } from "@/components/workspace/variant-measurements";
 import { presentSampleQC, TONE_CLASSES, type SampleQC } from "@/lib/sample-qc";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
+import { OFF_LABEL_FIXTURE } from "@/lib/off-label-fixture";
 import { buildCase, GAP_LABELS, matchedVariants as matchesFor, sourceRow, type GapState, type WsCandidate, type WsCase } from "@/lib/workspace";
 
 import { CaseProvenance, EmptyRanking, Exclusions, evidenceFreshness, excludedExample, withheldExample, provenanceFields, type CaseAudit } from "./case-audit";
@@ -25,7 +26,7 @@ const SCENARIOS: { key: Scenario; label: string }[] = [
 ];
 
 const DEMO = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
-const sparse = { ...DEMO_REPURPOSING.candidates[2], evidence_sources: [], opentargets_score: undefined };
+const sparse = { ...OFF_LABEL_FIXTURE, evidence_sources: [], opentargets_score: undefined };
 const SPARSE = buildCase(DEMO_RESULTS, [{ ...sparse, rank_score: undefined }], { demo: true });
 const ZERO = buildCase(DEMO_RESULTS, [{ ...sparse, rank_score: 0 }], { demo: true });
 const EMPTY = buildCase(DEMO_RESULTS, [], { demo: true });

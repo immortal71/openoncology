@@ -308,19 +308,19 @@ def run_ai_analysis(
             # Serialise immunotherapy + signature for DB storage
             try:
                 imm_profile_data = {
-                    "tmb_per_mb": imm_profile.tmb_per_mb,
-                    "tmb_high": imm_profile.tmb_high,
-                    "msi_high": imm_profile.msi_high,
-                    "hrd": imm_profile.hrd,
-                    "pole_mutation": imm_profile.pole_mutation,
+                    "tmb_per_mb": imm_profile.tmb_mutations_per_mb,
+                    "tmb_high": imm_profile.tmb_status == "TMB-H",
+                    "msi_high": imm_profile.msi_status == "MSI-H",
+                    "hrd": imm_profile.hrd_status == "HRD",
+                    "pole_mutation": imm_profile.pole_mutated,
                     "mmr_gene_hits": list(imm_profile.mmr_gene_hits),
                     "hrd_gene_hits": list(imm_profile.hrd_gene_hits),
                     "candidates": [
                         {
                             "drug_name": c.drug_name,
-                            "drug_class": c.drug_class,
+                            "drug_class": c.mechanism,
                             "oncokb_level": c.oncokb_level,
-                            "indication": c.indication,
+                            "indication": c.biomarker_trigger,
                             "evidence_note": c.evidence_note,
                             "rank_score_estimate": c.rank_score_estimate,
                         }

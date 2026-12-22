@@ -50,7 +50,7 @@ export function RuleTrace({
       <TraceWmA r1={mode === "r1"} changed={changed} />
 
       <div className="mt-8 border-t border-white/[0.08] pt-6">
-        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">This case · KRAS G12C, NSCLC · reported by the engine</p>
+        <p className="font-mono text-[12px] uppercase tracking-[0.06em] text-[#8A8F98]">This case · KRAS G12C, NSCLC · stored demo scores</p>
         <div className="mt-5 flex flex-wrap items-end gap-x-12 gap-y-6">
           {tie ? (
             <div className="relative pt-9">

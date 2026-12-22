@@ -12,6 +12,8 @@ const nextConfig = {
         permanent: true,
       })),
       { source: '/lab/:path*', destination: '/atlas', permanent: true },
+      // Unfinished workspace: not offered on the public site.
+      { source: '/workspace', destination: '/atlas', permanent: false },
     ];
   },
   env: {

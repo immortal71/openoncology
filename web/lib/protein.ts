@@ -43,7 +43,7 @@ export type ProteinReference = {
 
 export const PROTEIN_REFERENCE: Record<string, ProteinReference> = {
   KRAS: { length: 189, source: "UniProt P01116-1", domains: [{ label: "P-loop", short: "P-loop", start: 10, end: 17 }] },
-  TP53: { length: 393, source: "UniProt P04637", domains: [{ label: "DNA-binding domain", short: "DBD", start: 94, end: 292 }] },
+  TP53: { length: 393, source: "UniProt P04637", domains: [{ label: "DNA-binding domain", short: "DBD", start: 102, end: 292 }] },
 };
 
 export function domainAt(gene: string, position: number): string | null {

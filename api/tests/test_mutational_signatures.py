@@ -156,15 +156,12 @@ def test_drug_dicts_have_required_keys():
         assert required.issubset(d.keys())
 
 
-def test_low_confidence_downgrades_level():
-    muts = _mutations_with_fraction("C>A", n_channel=20, n_other=30)
+def test_signature_candidates_carry_no_oncokb_level_or_approval():
+    muts = _mutations_with_fraction("C>A", n_channel=60, n_other=20)
     result = _heuristic_signature(muts)
-    dicts = signature_candidates_to_drug_dicts(result)
-    # If confidence is LOW, level should be downgraded from original
-    if result.confidence == "LOW" and dicts:
-        orig_level = SIGNATURE_DRUG_MAP.get(result.dominant_signature, {}).get("oncokb_level", "LEVEL_1")
-        for d in dicts:
-            assert d["oncokb_level"] != orig_level or orig_level == "LEVEL_4"
+    for d in signature_candidates_to_drug_dicts(result):
+        assert d["oncokb_level"] == ""
+        assert d["is_approved"] is False
 
 
 def test_no_duplicate_drug_names():

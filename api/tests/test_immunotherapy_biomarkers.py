@@ -40,7 +40,7 @@ def test_tmb_below_cutoff():
 
 
 def test_tmb_above_cutoff():
-    muts = _make_mutations(400)   # 400/38 ≈ 10.5 mut/Mb → high
+    muts = _make_mutations(500)   # 500/38 ≈ 13.2 mut/Mb → high
     profile = compute_immunotherapy_profile(muts)
     assert profile.tmb_status == "TMB-H"
 

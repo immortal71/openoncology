@@ -14,25 +14,25 @@ export const DEMO_RESULTS = {
   summary:
     "Analysis identified 2 variant(s) in KRAS, TP53. Top repurposing candidate: Sotorasib (OncoKB Level 1). Cancer type: Non-Small Cell Lung Cancer.",
   plain_language_summary:
-    "This tumor carries a KRAS G12C mutation — a well-characterized actionable driver in lung cancer. Two FDA-approved targeted therapies (Sotorasib and Adagrasib) are ranked as top candidates. Oncologist review is required before any treatment decision.",
+    "This tumor carries a KRAS G12C mutation — a well-characterized actionable driver in lung cancer. Sotorasib and Adagrasib are ranked as top candidates. Both have FDA accelerated approval for use after prior systemic therapy. Oncologist review is required before any treatment decision.",
   patient_summary: {
     explanation:
-      "This tumor carries a KRAS G12C mutation. Two approved drugs are known to target this specific mutation in non-small cell lung cancer.",
+      "This tumor carries a KRAS G12C mutation. Two drugs that target this mutation have accelerated FDA approval for non-small cell lung cancer after prior systemic therapy.",
     top_drugs: [
       {
         drug_name: "Sotorasib (Lumakras)",
-        approval_status: "FDA Approved — NSCLC KRAS G12C",
+        approval_status: "FDA Approved — NSCLC KRAS G12C, accelerated approval, after prior systemic therapy",
         patient_note: "First FDA-approved drug specifically for KRAS G12C mutations in lung cancer.",
       },
       {
         drug_name: "Adagrasib (Krazati)",
-        approval_status: "FDA Approved — NSCLC KRAS G12C",
-        patient_note: "Second-generation KRAS G12C inhibitor, also FDA approved.",
+        approval_status: "FDA Approved — NSCLC KRAS G12C, accelerated approval, after prior systemic therapy",
+        patient_note: "A KRAS G12C inhibitor, also with accelerated FDA approval.",
       },
     ],
     what_next: [
       "Share this report with your oncologist or molecular tumor board",
-      "Ask about clinical trials combining KRAS inhibitors with SHP2 or mTOR inhibitors",
+      "Ask your oncologist whether a clinical trial fits; ClinicalTrials.gov lists open KRAS G12C studies",
       "Request full genomic profiling if only partial VCF available",
     ],
   },
@@ -48,7 +48,7 @@ export const DEMO_RESULTS = {
       gene: "TP53",
       hgvs: "p.Arg175His",
       classification: "Pathogenic",
-      oncokb_level: "LEVEL_3B",
+      oncokb_level: "",
       is_targetable: false,
     },
   ],
@@ -84,17 +84,6 @@ export const DEMO_REPURPOSING = {
       evidence_sources: ["OncoKB", "OpenTargets", "DiffDock", "ClinicalPhase"],
       matched_terms: ["KRAS G12C", "NSCLC", "MRTX849"],
       drug_tier: "fda_approved",
-    },
-    {
-      drug_name: "Osimertinib",
-      chembl_id: "CHEMBL3353410",
-      approval_status: "FDA Approved — different indication (EGFR)",
-      mechanism: "EGFR T790M inhibitor — included as combination therapy candidate",
-      opentargets_score: 0.61,
-      rank_score: 0.71,
-      evidence_sources: ["OncoKB", "ClinVar"],
-      matched_terms: ["EGFR", "NSCLC", "combination"],
-      drug_tier: "repurposed",
     },
   ],
 };

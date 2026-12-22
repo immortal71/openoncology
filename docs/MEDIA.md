@@ -6,9 +6,6 @@ The README uses a presentation mockup to explain evidence review. Its workbench 
 
 | Asset | Purpose |
 | --- | --- |
-| `assets/showcase-demo.gif` | Ten-second loop: inspect source annotations, select Adagrasib, return to the opening view |
-| `assets/showcase-demo.mp4` | Higher-quality version with playback controls in a video viewer |
-| `assets/showcase-poster.png` | Static view of the same presentation |
 
 The content comes from the current demonstration fixtures in `web/lib/demo-data.ts`. The layout differs from the running app and is labelled as a presentation mockup. The list explicitly labels Rank 1 (Sotorasib), Rank 2 (Adagrasib) and Rank 3 (Osimertinib), matching the existing demonstration order. Numeric demo scores are displayed separately. Rank 3 retains its different-indication warning; its position does not make it a validated match. Scores and source labels are illustrative demo output. The animation does not run a genomic pipeline, retrieve live evidence or demonstrate clinical validity.
 

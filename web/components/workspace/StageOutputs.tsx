@@ -54,7 +54,7 @@ export function VariantCallOutput({
                 <td className="px-4 py-2 font-mono text-xs" style={{ color: INK }}>{m.gene ?? "—"}</td>
                 <td className="px-4 py-2 font-mono text-xs" style={{ color: BODY }}>{m.hgvs ?? "—"}</td>
                 <td className="px-4 py-2 font-mono text-xs" style={{ color: BODY }}>{m.classification ?? "—"}</td>
-                <td className="px-4 py-2 font-mono text-xs" style={{ color: BODY }}>{m.oncokb_level ?? "—"}</td>
+                <td className="px-4 py-2 font-mono text-xs" style={{ color: BODY }}>{m.oncokb_level || "—"}</td>
                 <td className="px-4 py-2 font-mono text-xs" style={{ color: m.is_targetable ? INK : MUTED }}>
                   {m.is_targetable ? "yes" : "no"}
                 </td>

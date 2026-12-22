@@ -116,8 +116,9 @@ _REFRACTORY_COMBINATION_REGIMENS: dict[str, list[str]] = {
         "capmatinib",
     ],
     "KRAS": [
-        "adagrasib + cetuximab",
+        "sotorasib + panitumumab (colorectal)",
         "sotorasib",
+        "adagrasib",
     ],
     "FLT3": [
         "gilteritinib",

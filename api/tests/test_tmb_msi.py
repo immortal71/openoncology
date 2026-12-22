@@ -2,7 +2,7 @@
 
 These functions take plain mutation dicts and return dataclasses — no network,
 no DB, no async. Thresholds under test:
-  - TMB-High : >= 10 mut/Mb (default exome 33 Mb -> needs >= 330 nonsynonymous)
+  - TMB-High : >= 13 mut/Mb (default exome 33 Mb -> needs >= 429 nonsynonymous)
   - MSI-H    : frameshift fraction >= 0.15 ; MSI-L 0.05-0.15 ; MSS < 0.05
 """
 
@@ -31,16 +31,16 @@ class TestCalculateTmb:
         assert r.confidence == "LOW"
 
     def test_high_burden_crosses_threshold(self):
-        # 330 missense over 33 Mb -> exactly 10.0 mut/Mb -> TMB-High
-        r = calculate_tmb(_muts("Missense_Mutation", 330))
+        # 429 missense over 33 Mb -> exactly 13.0 mut/Mb -> TMB-High
+        r = calculate_tmb(_muts("Missense_Mutation", 429))
         assert r.tmb_per_mb >= TMB_HIGH_THRESHOLD
         assert r.classification == "TMB-High"
         assert r.confidence == "HIGH"
         assert "pembrolizumab" in r.note.lower()
 
     def test_just_below_threshold_is_low(self):
-        # 329 / 33 = 9.97 -> below 10 -> TMB-Low
-        r = calculate_tmb(_muts("Missense_Mutation", 329))
+        # 428 / 33 = 12.97 -> below 13 -> TMB-Low
+        r = calculate_tmb(_muts("Missense_Mutation", 428))
         assert r.classification == "TMB-Low"
 
     def test_synonymous_variants_are_not_counted(self):
@@ -49,9 +49,9 @@ class TestCalculateTmb:
         assert r.classification == "TMB-Low"
 
     def test_falls_back_to_mutation_type_key(self):
-        muts = [{"mutation_type": "Nonsense_Mutation"} for _ in range(330)]
+        muts = [{"mutation_type": "Nonsense_Mutation"} for _ in range(429)]
         r = calculate_tmb(muts)
-        assert r.nonsynonymous_count == 330
+        assert r.nonsynonymous_count == 429
         assert r.classification == "TMB-High"
 
     def test_confidence_tiers(self):
@@ -115,8 +115,8 @@ class TestCombinedReport:
         assert "Neither" in rep.immunotherapy_note
 
     def test_both_high_strong_signal(self):
-        # 330 frameshifts: TMB-High AND 100% frameshift -> MSI-H
-        rep = run_tmb_msi_analysis(_muts("Frame_Shift_Del", 330))
+        # 429 frameshifts: TMB-High AND 100% frameshift -> MSI-H
+        rep = run_tmb_msi_analysis(_muts("Frame_Shift_Del", 429))
         assert rep.tmb.classification == "TMB-High"
         assert rep.msi.classification == "MSI-H"
         assert rep.immunotherapy_relevant is True
