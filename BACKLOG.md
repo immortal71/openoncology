@@ -7,6 +7,7 @@ Sections are ordered by pipeline position. `/next` pulls from the top of
 `## Ready`. Nothing pulls from `## Needs human decision`.
 
 ### OO-50 Biology audit round 2: protected-path and larger evidence-table items (2026-12-22)
+- Round 3 (2026-12-22) fixed in code: wrong duplicate entries removed (NRAS Q61, RET, MET amp, ESR1, ERBB2 L755S, EGFR G719, PIK3CA Q546K, PTEN loss, CDK4/CCND1 amp), bare "LEVEL_3" became LEVEL_3B, EGFR amp and T790M anti-EGFR entries, BRAF CRC binimetinib, ABL1 V299L/F317L, per-drug PARP indication gating, uveal melanoma/adrenal/"loss" matching, `{}` overrides now suppress dump entries, lookup precedence bug. Still open: dump parser splitting "+" combinations, cache file origin, afatinib levels, missing 2025-26 approvals, MSI/HRD proxy overclaims, protected-path items.
 Found by audit agents; not changed because they touch protected paths, need OncoKB access to confirm, or risk the ranking gate. Each needs confirming against OncoKB and FDA, ideally by Dr. Chapagain.
 - api/services/benchmark.py (protected) still says adagrasib+cetuximab is FDA-approved and expects cetuximab at Level 1 (approval withdrawn 2026-09-01). api/ai/ranking.py docstring cites stale weights.
 - oncokb_evidence.py has 25 duplicate keys where the later entry silently wins and is often wrong: PIK3CA Q546K, CDK4 and CCND1 AMPLIFICATION (CDK4/6 inhibitors at L1/L2), NRAS Q61 (invalid "LEVEL_3" token, about 25 entries use it), PTEN LOSS, MET AMPLIFICATION, ERBB2 L755S, ESR1 Y537N/E380Q (fulvestrant R1), RET C634F/M918T, EGFR G719S/G719C.
