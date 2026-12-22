@@ -184,7 +184,7 @@ export default function SubmitPage() {
             <p className={`text-[12.5px] leading-[19px] ${muted}`}>
               {INVITE_MODE
                 ? "For research evaluation only. Submit synthetic or de-identified files you are authorized to use. Uploads are held temporarily on this service; do not submit identifiable patient data."
-                : "By submitting, you consent to OpenOncology storing your files encrypted for analysis purposes. We never share identifiable data without your explicit consent."}
+                : "By submitting, you consent to OpenOncology storing your files for analysis. This is research software: do not submit identifiable patient data."}
             </p>
 
 

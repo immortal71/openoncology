@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
+import { OFF_LABEL_FIXTURE } from "@/lib/off-label-fixture";
 import { buildCase, GAP_LABELS, sourceRow, type GapState, type WsCandidate, type WsCase, type WsVariant } from "@/lib/workspace";
 
 type Scenario = "initial" | "compare" | "sources" | "sparse";
@@ -15,7 +16,7 @@ const SCENARIOS: { key: Scenario; label: string }[] = [
 ];
 
 const DEMO = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
-const SPARSE = buildCase(DEMO_RESULTS, [{ ...DEMO_REPURPOSING.candidates[2], evidence_sources: [] }], { demo: true });
+const SPARSE = buildCase(DEMO_RESULTS, [{ ...OFF_LABEL_FIXTURE, evidence_sources: [] }], { demo: true });
 
 const STATES: GapState[] = ["not_supplied", "not_assessed", "not_recorded", "lookup_failed"];
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];

@@ -36,12 +36,11 @@ const REPO_URL = "https://github.com/immortal71/openoncology";
 const SOURCES = [
   { name: "OncoKB", kind: "Evidence levels" },
   { name: "CIViC", kind: "Clinical evidence" },
-  { name: "ClinVar", kind: "Variant classification" },
   { name: "OpenTargets", kind: "Target–disease links" },
   { name: "ChEMBL", kind: "Drug records" },
   { name: "AlphaMissense", kind: "Missense prediction" },
 ];
-const CTA_LABEL = "Get early access";
+const CTA_LABEL = "Submit with an invite code";
 
 function heroStrands(sources: string[]) {
   const has = (name: string) => sources.some((s) => s === name || s.startsWith(`${name} `));
@@ -85,13 +84,13 @@ const STEPS = [
   {
     key: "evidence",
     title: "Rank the evidence",
-    body: "Drugs are matched against curated evidence, grouped by OncoKB level and ranked within each group by a weighted score.",
+    body: "Drugs are matched against curated evidence and ranked by a weighted score in which the OncoKB level counts most.",
     caption: "Output",
   },
   {
     key: "review",
     title: "Hand it to the oncologist",
-    body: "The shortlist goes to clinical review with its gaps attached. Nothing is acted on until an oncologist has checked it.",
+    body: "The shortlist goes to clinical review with its gaps attached. Nothing should be acted on until an oncologist has checked it.",
     caption: "Decision",
   },
 ] as const;
@@ -141,7 +140,7 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
         <div className="lg:col-span-6">
           <dt className="border-l-2 border-[#F7F5F0] pl-3 text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#F7F5F0]">Research-stage evidence ranking</dt>
           <dd className="mt-2 max-w-[60ch] text-[15px] leading-[1.6] text-[#F7F5F0]/85">
-            The level sets a drug&apos;s group; a weighted evidence score ranks drugs within it. A hard benchmark gates every change: the expected drugs for a set of curated cases must rank in the top three, with no false positives. It doesn&apos;t test clinical outcomes.{" "}
+            A weighted evidence score ranks the drugs, and the OncoKB level counts most. A benchmark on curated cases gates every change: at least 90% must have an expected drug in the top three, precision at three must be at least 0.65, and there can be no false positives. It doesn&apos;t test clinical outcomes.{" "}
             <a href={`${METHODS_URL}#benchmark-methodology`} target="_blank" rel="noreferrer" className="whitespace-nowrap font-medium text-[#F7F8F8] underline decoration-white/30 underline-offset-4 hover:decoration-white">
               Benchmark methodology
               {newTab}
@@ -151,7 +150,7 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
         <div className="lg:col-span-6 lg:col-start-7">
           <dt className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-[#8A8F98]">Sources</dt>
           <dd className="mt-2 max-w-[60ch] text-[15px] leading-[1.6] text-[#F7F5F0]/85">
-            It can query {SOURCES.map((s) => s.name).join(", ")}.{used.length ? <> This case lists {used.join(", ")}.</> : null}
+            It can draw on OncoKB (a built-in table unless an API token is set), CIViC, OpenTargets, ChEMBL, DGIdb and AlphaMissense (when its score file is installed).{used.length ? <> This case lists {used.join(", ")}.</> : null}
           </dd>
         </div>
       </dl>
@@ -160,7 +159,7 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
 }
 
 const FAQ = [
-  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology checks several sources for each variant, ranks the drugs it finds within the case, and records which lookups came back empty or weren't stored. It doesn't replace OncoKB." },
+  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centres on the first targetable mutation. It doesn't replace OncoKB." },
   { q: "What does the evidence score mean?", a: "A weighted combination of the evidence found for a drug, used to rank candidates within one case. It is not a probability that a patient will respond." },
   { q: "Is this clinical advice?", a: "No. OpenOncology is a research prototype. Every result needs independent review by a licensed oncologist before any treatment decision." },
   { q: "Can we use it today?", a: "The code is open source; a hosted workspace is planned and there are no hospital deployments yet. The featured case is an example, not a real patient." },
@@ -280,7 +279,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
               </>
             }
           >
-            OpenOncology checks OncoKB, CIViC, OpenTargets and its other sources for each variant, ranks the drugs it finds and writes down what it couldn&apos;t find. One case, in three steps:
+            OpenOncology looks up OncoKB evidence for each variant, searches other sources mainly for the first targetable one, ranks the drugs it finds and notes what is missing. One case, in three steps:
           </SectionHead>
           <Workflow />
           <CaseLoops ws={data.shot.ws} />
@@ -301,7 +300,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
         <div data-dark className={`${panel} text-[#F7F5F0]`}>
         <div className={`${wrap} py-16 lg:py-24`}>
           <SectionHead id="methods-title" title="Every ranking follows documented rules." dark wide>
-            Drugs are grouped by their OncoKB level, then ranked within the group by a weighted evidence score. The figure shows the mapping and the limits of this research-stage method.
+            Drugs are ranked by a weighted evidence score in which the OncoKB level counts most, with minimum scores for Levels 1 and 2. The figure shows the mapping and the limits of this research-stage method.
           </SectionHead>
           <Rise>
             <Ladder mark={data.ladder} used={data.usedSources} shot={data.shot} />
@@ -415,7 +414,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
             <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-[#625E68]">Open-source tumor evidence matching for sequencing labs and hospital oncology teams.</p>
           </div>
           {[
-            { h: "Product", l: [["Get early access", data.demoHref, false], ["How it works", "#how-it-works", false]] },
+            { h: "Product", l: [["Submit with an invite code", data.demoHref, false], ["How it works", "#how-it-works", false]] },
             { h: "Audiences", l: [["For sequencing labs", "#labs", false], ["For hospital teams", "#hospitals", false]] },
             { h: "Methods & source", l: [["Methods", METHODS_URL, true], ["GitHub", REPO_URL, true], ["Report an issue", `${REPO_URL}/issues`, true], ["MIT license", `${REPO_URL}/blob/main/LICENSE`, true]] },
           ].map((g) => (

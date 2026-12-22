@@ -107,9 +107,8 @@ test("a denied Results request exposes no case or export", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Export .* PDF/ })).toHaveCount(0);
 });
 
-test("the off-indication candidate retains its qualifier without a KRAS trial", async ({ page }) => {
-  await page.goto("/results/demo-nsclc-kras-g12c?candidate=CHEMBL3353410");
-  await expect(page.getByRole("heading", { name: "Osimertinib", exact: true })).toBeVisible();
-  await expect(page.getByText(/different indication \(EGFR\)/).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Clinical literature" })).toHaveCount(0);
+test("the KRAS demo case shows no EGFR drug", async ({ page }) => {
+  await page.goto("/results/demo-nsclc-kras-g12c");
+  await expect(page.getByText("Sotorasib").first()).toBeVisible();
+  await expect(page.getByText("Osimertinib")).toHaveCount(0);
 });

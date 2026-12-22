@@ -6,10 +6,6 @@ Open-source drug evidence matching for sequencing labs and oncologists.
 
 [Open the site](https://oncopurpose.com) · [Benchmark cases](https://immortal71.github.io/openoncology/) · [Documentation](docs/README.md) · [Papers](#papers) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
 
-![Presentation mockup showing Rank 1, Rank 2 and Rank 3, source annotations and evidence review](docs/assets/showcase-demo.gif)
-
-*Presentation mockup using current demonstration content. The layout differs from the running app; scores are illustrative. [Watch with playback controls](docs/assets/showcase-demo.mp4) · [Static view](docs/assets/showcase-poster.png)*
-
 OpenOncology assembles a ranked drug shortlist and evidence annotations from tumor genomic findings. The initial focus is sequencing labs that need oncology interpretation support; hospitals without molecular tumor boards come next.
 
 The repository is a research prototype. Results require oncologist review. The [current product scope](docs/PRODUCT_SCOPE.md) explains what works today and what remains in development.

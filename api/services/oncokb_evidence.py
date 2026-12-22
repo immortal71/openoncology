@@ -394,12 +394,6 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
         "cetuximab": "LEVEL_3A",   # combo with adagrasib in CRC (CodeBreak 300 / KRYSTAL-10)
         "divarasib": "LEVEL_3A",   # Phase 2 data (GDC-6036), not yet FDA-approved
     },
-    ("KRAS", "G12D"): {
-        "mrtx1133": "LEVEL_3B",
-    },
-    ("KRAS", "G12V"): {
-        "adagrasib": "LEVEL_3B",
-    },
     # ── ALK ───────────────────────────────────────────────────────────────────
     ("ALK", "EML4-ALK"): {
         "alectinib": "LEVEL_1",
@@ -1088,7 +1082,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("PTPN11", "G60R"):             {},  # tnb-2814 not an approved drug
 
     # ── KRAS G12D — no FDA-approved targeted agent (mrtx1133 investigational) ──
-    ("KRAS", "G12D"):               {"sotorasib": "LEVEL_R1"},
+    ("KRAS", "G12D"):               {},
     # KRAS G12V — no FDA-approved targeted agent; adagrasib only approved for G12C
     ("KRAS", "G12V"):               {},
     # KRAS G13D — cetuximab resistance in CRC context

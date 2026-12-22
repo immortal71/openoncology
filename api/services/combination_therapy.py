@@ -64,7 +64,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
     {
         "drugs": ["Encorafenib", "Binimetinib"],
         "synergy_type": "pathway_vertical",
-        "synergy_rationale": "Longer-residence BRAF inhibitor (encorafenib) + MEK inhibition — improved PFS vs dabrafenib/trametinib in BRAF-mutant melanoma (COLUMBUS trial).",
+        "synergy_rationale": "Longer-residence BRAF inhibitor (encorafenib) + MEK inhibition — median PFS 14.9 vs 7.3 months versus vemurafenib in BRAF-mutant melanoma (COLUMBUS trial).",
         "combination_score": 0.93,
         "evidence_level": "LEVEL_1",
         "evidence_note": "FDA-approved for BRAF V600E/K melanoma. COLUMBUS trial (NCT01909453).",
@@ -77,7 +77,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "In CRC, BRAF V600E inhibition causes rapid EGFR-mediated reactivation of RAS. Adding anti-EGFR (cetuximab) blocks the bypass → durable response.",
         "combination_score": 0.90,
         "evidence_level": "LEVEL_1",
-        "evidence_note": "FDA-approved for BRAF V600E metastatic CRC (BEACON trial, NCT02928224). Median OS 9.0 vs 5.4 months.",
+        "evidence_note": "FDA-approved for BRAF V600E metastatic CRC (BEACON trial, NCT02928224). Median OS 8.4 vs 5.4 months.",
         "trigger_genes": {"BRAF"},
         "cancer_type_context": "colorectal",
         "trial_ids": ["NCT02928224"],
@@ -89,10 +89,10 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "CDK4/6 inhibition blocks G1→S transition in ER+ breast cancer; combined with aromatase inhibitor removes ligand driving ER-dependent transcription. Synergistic growth suppression.",
         "combination_score": 0.92,
         "evidence_level": "LEVEL_1",
-        "evidence_note": "FDA-approved 1L ER+/HER2- advanced breast cancer. PALOMA-2 (NCT01978001) — PFS 24.8 vs 14.5 months.",
+        "evidence_note": "FDA-approved 1L ER+/HER2- advanced breast cancer. PALOMA-2 (NCT01740427) — PFS 24.8 vs 14.5 months.",
         "trigger_genes": {"CCND1", "CDK4", "CDK6", "ESR1", "RB1"},
         "cancer_type_context": "breast",
-        "trial_ids": ["NCT01978001"],
+        "trial_ids": ["NCT01740427"],
     },
     {
         "drugs": ["Ribociclib", "Fulvestrant"],
@@ -120,7 +120,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
     {
         "drugs": ["Tucatinib", "Trastuzumab", "Capecitabine"],
         "synergy_type": "approved_regimen",
-        "synergy_rationale": "HER2 TKI (tucatinib) + trastuzumab + capecitabine for HER2+ breast cancer — triple combination covers HER2 at receptor, kinase domain, and DNA levels.",
+        "synergy_rationale": "HER2 TKI (tucatinib) + trastuzumab + capecitabine for HER2+ breast cancer — triple combination is dual HER2 targeting plus chemotherapy.",
         "combination_score": 0.92,
         "evidence_level": "LEVEL_1",
         "evidence_note": "FDA-approved for previously treated HER2+ breast cancer including brain mets. HER2CLIMB (NCT02614794). PFS 7.8 vs 5.6 months.",
@@ -146,9 +146,9 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "MET amplification is the most common (20-30%) bypass resistance mechanism to osimertinib in EGFR-mutant NSCLC. Adding MET inhibitor restores sensitivity.",
         "combination_score": 0.83,
         "evidence_level": "LEVEL_3A",
-        "evidence_note": "TATTON trial (NCT02143466) showed 52% ORR in EGFR+/MET-amp post-osimertinib progression. Phase 3 SAVANNAH trial ongoing.",
+        "evidence_note": "TATTON phase 1b (NCT02143466): about 30% ORR after a third-generation EGFR TKI. Phase 3 SAFFRON (NCT05261399) is the confirmatory trial. Savolitinib is not FDA approved.",
         "trigger_genes": {"EGFR", "MET"},
-        "trial_ids": ["NCT02143466"],
+        "trial_ids": ["NCT02143466", "NCT05261399"],
     },
     # ── PI3K/mTOR + endocrine ─────────────────────────────────────────────────
     {
@@ -180,21 +180,21 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "PD-1 + CTLA-4 dual checkpoint blockade — complementary mechanisms: PD-1 restores exhausted T cells; CTLA-4 expands T-cell pool in lymph nodes. Synergistic in melanoma and NSCLC.",
         "combination_score": 0.90,
         "evidence_level": "LEVEL_1",
-        "evidence_note": "FDA-approved: melanoma (CheckMate 067), NSCLC TMB-H (CheckMate 227), mesothelioma (CheckMate 743), CRC MSI-H (CheckMate 142).",
+        "evidence_note": "FDA-approved: melanoma (CheckMate 067), NSCLC with PD-L1 of 1% or more and no EGFR/ALK alteration (CheckMate 227), mesothelioma (CheckMate 743), CRC MSI-H (CheckMate 142).",
         "trigger_genes": set(),
         "trial_ids": ["NCT01844505", "NCT02477826"],
     },
     # ── KRAS G12C + SOS1 ─────────────────────────────────────────────────────
     {
-        "drugs": ["Adagrasib", "Cetuximab"],
+        "drugs": ["Sotorasib", "Panitumumab"],
         "synergy_type": "bypass_resistance",
-        "synergy_rationale": "KRAS G12C inhibition causes EGFR-mediated adaptive resistance. Adding anti-EGFR cetuximab suppresses the bypass and improves ORR from ~43% to ~63%.",
+        "synergy_rationale": "KRAS G12C inhibition causes EGFR-mediated adaptive resistance. Adding the anti-EGFR antibody panitumumab suppresses the bypass.",
         "combination_score": 0.86,
         "evidence_level": "LEVEL_1",
-        "evidence_note": "FDA-approved for KRAS G12C CRC (MARIPOSA-2 variant / KRYSTAL-10 NCT04793958). ORR 34% vs 25% single agent.",
+        "evidence_note": "FDA-approved for KRAS G12C metastatic CRC after fluoropyrimidine, oxaliplatin and irinotecan. CodeBreaK 300 (NCT05198934).",
         "trigger_genes": {"KRAS"},
         "cancer_type_context": "colorectal",
-        "trial_ids": ["NCT04793958"],
+        "trial_ids": ["NCT05198934"],
     },
 ]
 

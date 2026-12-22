@@ -26,7 +26,7 @@ function LoginContent() {
         <p className="text-sm text-gray-600 mb-6">
           {authConfigured
             ? "Continue with your OpenOncology account."
-            : "Case intake is not available on this site yet. You can explore the example case."}
+            : "Account sign-in is not available on this site. Invited reviewers can submit a case with their invite code, or you can explore the example case."}
         </p>
 
         {authConfigured ? (

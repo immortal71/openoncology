@@ -366,6 +366,7 @@ export default function Hero3dScene({ drug, still, label, look = "lavender", thr
   const [started, setStarted] = useState(false);
   const gate = useRef(false);
   const [hover, setHover] = useState(false);
+  const [webgl, setWebgl] = useState<boolean | null>(null);
   const [focus, setFocus] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const tag = useRef<HTMLSpanElement>(null);
@@ -381,6 +382,19 @@ export default function Hero3dScene({ drug, still, label, look = "lavender", thr
   const dark = look === "night";
   const from = lens ? (AMINO[lens.from] ?? [lens.from.slice(0, 1), lens.from]) : null;
   const to = lens ? (AMINO[lens.to] ?? [lens.to.slice(0, 1), lens.to]) : null;
+
+  useEffect(() => {
+    // Creating the renderer throws where WebGL is off, which took down the whole page.
+    let ok = false;
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      ok = gl !== null;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      ok = false;
+    }
+    setWebgl(ok);
+  }, []);
 
   useEffect(() => {
     if (!near || data) return;
@@ -443,7 +457,7 @@ export default function Hero3dScene({ drug, still, label, look = "lavender", thr
       role="group"
       aria-roledescription="3D structure"
       aria-label={label}
-      tabIndex={0}
+      tabIndex={webgl === false ? undefined : 0}
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         pointer.current = [e.clientX - r.left, e.clientY - r.top];
@@ -454,9 +468,14 @@ export default function Hero3dScene({ drug, still, label, look = "lavender", thr
       }}
       onFocus={(e) => setFocus(e.currentTarget.matches(":focus-visible"))}
       onBlur={() => setFocus(false)}
-      className={`relative h-full w-full touch-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#69518C]/50 ${hover ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
+      className={`relative h-full w-full touch-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#69518C]/50 ${webgl === false ? "" : hover ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"}`}
     >
-      {data && (
+      {webgl === false && (
+        <p className="absolute inset-0 grid place-items-center px-6 text-center text-[14px]" style={{ color: pal.muted }}>
+          The 3D structure needs graphics support that this browser has turned off. The evidence below is unaffected.
+        </p>
+      )}
+      {webgl && data && (
         <Canvas dpr={[1, 2]} camera={{ position: [0, 8, 84], fov: 32, near: 1, far: 400 }} frameloop={started ? (near ? "always" : "never") : "demand"} gl={{ antialias: false }}>
           <Scene data={data} drug={drug} still={still} label={tag} pal={pal} threads={threads} anchor={anchor} pointer={pointer} onHover={setHover} strand={strand} bead={bead} ripple={ripple} drawn={drawnRef} gate={gate} />
         </Canvas>

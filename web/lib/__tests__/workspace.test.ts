@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_REPURPOSING, DEMO_RESULTS } from "@/lib/demo-data";
+import { OFF_LABEL_FIXTURE } from "@/lib/off-label-fixture";
 import { buildCase, levelApplies, sourceRow, variantMeasurements } from "@/lib/workspace";
 
 const demo = buildCase(DEMO_RESULTS, DEMO_REPURPOSING.candidates, { demo: true });
+const withOffLabel = buildCase(DEMO_RESULTS, [...DEMO_REPURPOSING.candidates, OFF_LABEL_FIXTURE], { demo: true });
 
 describe("buildCase", () => {
   it("keeps measured zero and identifiers on their recorded variant", () => {
@@ -17,9 +19,13 @@ describe("buildCase", () => {
     expect(ws.gaps.some(g => g.item === "ClinVar review status")).toBe(true);
   });
   it("keeps every candidate, ranked by score, grouped by tier", () => {
-    expect(demo.candidates.map((c) => c.name)).toEqual(["Sotorasib", "Adagrasib", "Osimertinib"]);
-    expect(demo.candidates.map((c) => c.rank)).toEqual([1, 2, 3]);
-    expect(demo.groups.map((g) => g.key)).toEqual(["fda_approved", "repurposed"]);
+    expect(withOffLabel.candidates.map((c) => c.name)).toEqual(["Sotorasib", "Adagrasib", "Osimertinib"]);
+    expect(withOffLabel.candidates.map((c) => c.rank)).toEqual([1, 2, 3]);
+    expect(withOffLabel.groups.map((g) => g.key)).toEqual(["fda_approved", "repurposed"]);
+  });
+
+  it("shows no drug in the demo case for a gene it does not carry", () => {
+    expect(demo.candidates.map((c) => c.name)).toEqual(["Sotorasib", "Adagrasib"]);
   });
 
   it("uses the targetable variant as the lead", () => {
@@ -39,10 +45,10 @@ describe("buildCase", () => {
   });
 
   it("does not apply the lead's evidence level to a different-indication candidate", () => {
-    const osimertinib = demo.candidates[2];
+    const osimertinib = withOffLabel.candidates[2];
     expect(osimertinib.approval.differentIndication).toBe(true);
-    expect(levelApplies(osimertinib, demo.lead)).toBe(false);
-    expect(sourceRow("OncoKB", osimertinib, demo.lead).value).toBe("Listed");
+    expect(levelApplies(osimertinib, withOffLabel.lead)).toBe(false);
+    expect(sourceRow("OncoKB", osimertinib, withOffLabel.lead).value).toBe("Listed");
     expect(sourceRow("OncoKB", demo.candidates[0], demo.lead).value).toBe("OncoKB Level 1 · KRAS G12C");
   });
 

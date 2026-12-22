@@ -376,14 +376,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</ul>
 					)}
 
-					{candidates.length > 0 && resultId && (
-						<div className="mt-4 flex flex-wrap gap-3">
-							<Link className={`text-[13.5px] font-medium text-[#69518C] underline-offset-4 hover:underline ${focus}`} href={`/repurposing/${resultId}`}>
-								View full repurposing list
-							</Link>
-						</div>
-					)}
-
 					{repurposingFailed && (
 						<div className="mt-6 rounded-[10px] border border-[#C3CFE0] bg-[#F2F5FA] p-4">
 							<p className="text-[13.5px] font-medium text-[#2E4A6B]">Layer 3: Clinical trial matching</p>
@@ -411,39 +403,6 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 						</div>
 					)}
 
-					{repurposingFailed && data.custom_drug_possible && (
-						<div className="mt-4 rounded-[10px] border border-[#E6D3AE] bg-[#FBF4E6] p-4">
-							<p className="text-[13.5px] font-medium text-[#7A4F14]">Layer 4: Custom drug suggestion (manual only)</p>
-							<p className="mt-1 text-[13px] text-[#7A4F14]">
-								Only run this when your oncologist wants exploratory non-FDA computational options. The workflow uses
-								molecular docking and pathway logic to propose investigational hypotheses, not prescriptions.
-							</p>
-							<div className="mt-3 flex flex-wrap gap-3">
-								<button onClick={generateCustomDrug} disabled={customBusy} className={primaryBtn}>
-									{customBusy ? "Starting..." : "Generate custom drug brief (manual) →"}
-								</button>
-							</div>
-							{customError && <p className="mt-2 text-[13.5px] text-[#9E4A3A]">{customError}</p>}
-						</div>
-					)}
-
-					<div className="mt-5">
-						<button onClick={() => setNearbyOpen((v) => !v)} className={`text-[13.5px] font-medium text-[#69518C] underline-offset-4 hover:underline ${focus}`}>
-							Contact nearby pharmacy
-						</button>
-						{nearbyOpen && (
-							<div className="mt-2 space-y-2">
-								{nearbyQuery.isLoading && <p className={`text-[13.5px] ${muted}`}>Loading nearby pharmacies...</p>}
-								{nearbyQuery.data?.pharmacies?.map((p) => (
-									<div key={p.name} className={`rounded-[8px] border ${line} p-3 text-[13.5px]`}>
-										<p className={`font-medium ${ink}`}>{p.name}</p>
-										<p className={muted}>{p.address}</p>
-										<p className={muted}>{p.phone} · {p.distance_km} km away</p>
-									</div>
-								))}
-							</div>
-						)}
-					</div>
 				</section>
 
 				{/* ── Immunotherapy Biomarkers ─────────────────────────── */}
