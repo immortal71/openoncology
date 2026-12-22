@@ -6,6 +6,18 @@ session end, so work survives context compaction, restarts, and closed laptops.
 Sections are ordered by pipeline position. `/next` pulls from the top of
 `## Ready`. Nothing pulls from `## Needs human decision`.
 
+### OO-50 Biology audit round 2: protected-path and larger evidence-table items (2026-12-22)
+Found by audit agents; not changed because they touch protected paths, need OncoKB access to confirm, or risk the ranking gate. Each needs confirming against OncoKB and FDA, ideally by Dr. Chapagain.
+- api/services/benchmark.py (protected) still says adagrasib+cetuximab is FDA-approved and expects cetuximab at Level 1 (approval withdrawn 2026-09-01). api/ai/ranking.py docstring cites stale weights.
+- oncokb_evidence.py has 25 duplicate keys where the later entry silently wins and is often wrong: PIK3CA Q546K, CDK4 and CCND1 AMPLIFICATION (CDK4/6 inhibitors at L1/L2), NRAS Q61 (invalid "LEVEL_3" token, about 25 entries use it), PTEN LOSS, MET AMPLIFICATION, ERBB2 L755S, ESR1 Y537N/E380Q (fulvestrant R1), RET C634F/M918T, EGFR G719S/G719C.
+- Level questions: EGFR AMPLIFICATION cetuximab/panitumumab L1; EGFR T790M cetuximab R1; afatinib L2 for exon 19 and uncommon EGFR mutations; BRAF V600E CRC binimetinib L1; BRAF V600 catch-all returns melanoma drugs for CRC; ABL1 V299L bosutinib and F317L nilotinib; lorlatinib L1 for ROS1/ALK fusions; vorasidenib and olutasidenib leaking across cancers; adagrasib CRC level; entries with no biomarker-selected label (POLE, CD274/BCL2/BTK/VEGFA amplification, VHL, NECTIN4, DLL3).
+- Missing approvals: daraxonrasib (pancreatic), zenocutuzumab (NRG1), sevabertinib, zidesamtinib, lirafugratinib, ziftomenib/revumenib (NPM1), capivasertib+abiraterone (PTEN prostate), niraparib/talazoparib prostate levels, new ESR1 agents, tumour-agnostic selpercatinib.
+- Structural: a `{}` override does not suppress dump entries (KRAS G12D returns MRTX1133 L2 for all cancers from api/static/oncokb_actionable_variants_cache.txt, which looks hand-written); the dump parser splits combinations on "+" so partner drugs become L1; _normalise_cancer_context maps "uveal melanoma" to MELANOMA, "adrenal" to RCC, "loss" to "truncation"; lookup_oncokb_level is missing parentheses.
+- indication_gate.py PARP rules allow all four inhibitors across breast/ovarian/prostate/pancreatic; MET gastric rule.
+- immunotherapy_biomarkers: any single MMR-gene loss-of-function is labelled MSI-H; any LoF in ATM/NBN etc. yields HRD with all four PARP inhibitors at L1; exome 33 vs 38 Mb inconsistent; SBS17 irinotecan/capecitabine pairing; pathway.py mixes approved and investigational drugs; RB1 as CDK4/6 trigger.
+- Unreviewed: api/mock_api.py, toxicity docstring numbers, RCSB structures (6OIM, 6UT0), NCT IDs not checked against clinicaltrials.gov.
+- The Render API is not auto-deployed, so merging to main does not update the live API.
+
 ---
 
 ## Ready
