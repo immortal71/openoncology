@@ -4,7 +4,7 @@ The first offering is treatment-evidence interpretation for sequencing labs. Hos
 
 ## Initial lab offering
 
-Build a hosted workspace that a lab can evaluate without installing the stack. Fit the report workflow that labs already use and keep evidence sources visible to the reviewing oncologist. The proposed commercial model is $25 per report, with hosted access, support and site validation.
+Build a hosted workspace that a lab can evaluate without installing the stack. Fit the report workflow that labs already use and keep evidence sources visible to the reviewing oncologist. The proposed pilot price is $4,000 per site a year, with hosted access, support and site validation.
 
 Before deployment, complete and evaluate the application path for relevant alterations across a patient profile. That includes copy-number and fusion integration and the collection of treatment-line information. The [product scope](PRODUCT_SCOPE.md) describes what exists today.
 

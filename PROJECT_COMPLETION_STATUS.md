@@ -27,7 +27,7 @@ The latest main CI hard gate printed standard P@3 of 0.801, Hit@3 of 100% and ze
 
 ## Product priorities
 
-Build a hosted evaluation workspace, fit the genomic-report workflow used by labs, add local drug access and cost information, and evaluate results with oncologists before site deployment. The proposed lab price is $25 per report; hospitals are the next segment.
+Build a hosted evaluation workspace, fit the genomic-report workflow used by labs, add local drug access and cost information, and evaluate results with oncologists before site deployment. The proposed pilot price is $4,000 per site a year; hospitals are the next segment.
 
 ## Separate experiments
 

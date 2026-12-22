@@ -21,7 +21,7 @@ The aim is to put ranked drug evidence, its sources and its limitations in front
 | Delivery | Public code and a frontend demo | Hosted workspace, support and validation at each site |
 | Adoption | No paying customers or hospital deployments reported | Independent review, partner-site evaluation and paying pilots |
 
-The proposed lab price is $25 per report. It is a commercial plan, not current revenue. The code is MIT licensed; evidence databases have their own access and licensing terms.
+The proposed pilot price is $4,000 per site a year. It is a commercial plan, not current revenue. The code is MIT licensed; evidence databases have their own access and licensing terms.
 
 ## What has been measured
 
@@ -31,6 +31,6 @@ The application ranker, frozen holdout and curated regression gate are separate 
 
 ## Research modules
 
-Discovery briefs, marketplace bidding and crowdfunding are separate experiments. They are outside the initial lab offering, proposed per-report price and CHORD benchmark. They do not establish a treatment pathway through custom manufacture. Multi-omics, federated learning and mobile applications have no committed delivery schedule.
+Discovery briefs, marketplace bidding and crowdfunding are separate experiments. They are outside the initial lab offering, proposed per-site price and CHORD benchmark. They do not establish a treatment pathway through custom manufacture. Multi-omics, federated learning and mobile applications have no committed delivery schedule.
 
 The historical preprint covers that broader research agenda. Its published title and citation are preserved. Scientific corrections belong in the explicit reconciliation and publication process.
