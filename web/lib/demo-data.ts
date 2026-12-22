@@ -32,7 +32,7 @@ export const DEMO_RESULTS = {
     ],
     what_next: [
       "Share this report with your oncologist or molecular tumor board",
-      "Ask about clinical trials combining KRAS inhibitors with SHP2 or mTOR inhibitors",
+      "Ask your oncologist whether a clinical trial fits; ClinicalTrials.gov lists open KRAS G12C studies",
       "Request full genomic profiling if only partial VCF available",
     ],
   },

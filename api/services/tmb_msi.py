@@ -4,8 +4,9 @@ TMB
 ---
 TMB is defined as the number of somatic, coding, non-synonymous mutations per
 megabase of exome sequenced.  It is a predictive biomarker for immune checkpoint
-inhibitor response (pembrolizumab: FDA-approved for TMB-High ≥10 mut/Mb,
-June 2020, KEYNOTE-158).
+inhibitor response (pembrolizumab: FDA-approved for TMB-High ≥13 mut/Mb
+on an FDA-authorized test; accelerated approval June 2020 at ≥10, converted
+October 2026, KEYNOTE-158).
 
 Classification thresholds (ESMO / FDA guidance):
   - TMB-High   : ≥ 10 mutations per Mb
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 # ── Constants ──────────────────────────────────────────────────────────────────
 
 # ESMO / FDA TMB-High threshold (mutations per Mb of exome)
-TMB_HIGH_THRESHOLD = 10.0
+TMB_HIGH_THRESHOLD = 13.0
 # Approximate size of the human exome coding region in megabases
 EXOME_SIZE_MB = 33.0
 
@@ -143,7 +144,8 @@ def calculate_tmb(
         note = (
             f"TMB-High ({tmb_per_mb:.1f} mut/Mb ≥ {TMB_HIGH_THRESHOLD} threshold). "
             "FDA-approved pembrolizumab eligibility should be discussed with oncologist "
-            "(KEYNOTE-158; approved June 2020 for solid tumours)."
+            "(KEYNOTE-158; traditional approval October 2026 at 13 mut/Mb or more, as determined by an FDA-authorized test; "
+            "a VCF-derived estimate is not such a test)."
         )
     else:
         note = (
@@ -198,7 +200,7 @@ def calculate_msi(mutations: list[dict]) -> MsiResult:
         note = (
             f"MSI-High signal detected (frameshift fraction={fs_fraction:.1%} ≥ "
             f"{MSI_HIGH_FRACTION:.0%}). "
-            "Pan-tumour FDA approval for pembrolizumab (Le et al., Science 2017). "
+            "Pembrolizumab is FDA-approved for MSI-H/dMMR solid tumours, but the label requires a validated assay (Le et al., Science 2017). "
             "Recommend confirmatory MSIsensor2 assay on tumour BAM."
         )
     elif fs_fraction >= MSI_LOW_FRACTION:

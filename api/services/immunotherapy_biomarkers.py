@@ -6,12 +6,12 @@ checkpoint inhibitor indications.
 
 Key biomarkers implemented
 ──────────────────────────
-  TMB-H (≥10 mut/Mb, FDA-approved 2020)
+  TMB-H (≥13 mut/Mb on an FDA-authorized test; traditional approval October 2026)
     → Pembrolizumab (KEYNOTE-158, any solid tumour regardless of histology)
   MSI-H / dMMR (microsatellite instability-high / mismatch repair deficient)
     → Pembrolizumab (KEYNOTE-016, pan-tumour FDA approval)
     → Dostarlimab (GARNET trial)
-    → Nivolumab + Ipilimumab (CheckMate 142, colorectal)
+    → Nivolumab + Ipilimumab (CheckMate 8HW, colorectal)
   PD-L1 proxy scoring
     → Used as soft signal; exact IHC score requires pathology input
 
@@ -36,10 +36,10 @@ logger = logging.getLogger(__name__)
 # OpenOncology pipeline uses WES by default
 WES_CODING_MB: float = 38.0
 
-# FDA TMB-H cut-off: ≥10 mut/Mb (tissue-agnostic)
-TMB_HIGH_CUTOFF: float = 10.0
-# Borderline zone 7–10 — include as "borderline" signal
-TMB_BORDERLINE_CUTOFF: float = 7.0
+# FDA TMB-H cut-off: ≥13 mut/Mb (tissue-agnostic, October 2026; was ≥10 under the 2020 accelerated approval)
+TMB_HIGH_CUTOFF: float = 13.0
+# Borderline zone 10–13: efficacy was not confirmed in this range
+TMB_BORDERLINE_CUTOFF: float = 10.0
 
 # MMR gene list — loss-of-function mutations in any imply dMMR/MSI-H
 MMR_GENES: frozenset[str] = frozenset({"MLH1", "MSH2", "MSH6", "PMS2", "EPCAM"})
@@ -94,7 +94,7 @@ _TMB_HIGH_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "TMB-H",
-        "evidence_note": "FDA-approved for TMB-H ≥10 mut/Mb unresectable/metastatic solid tumours (KEYNOTE-158, 2020)",
+        "evidence_note": "FDA-approved (traditional approval October 2026) for TMB-H ≥13 mut/Mb, as determined by an FDA-authorized test, in unresectable/metastatic solid tumours after prior treatment (KEYNOTE-158). A VCF-derived estimate is not an FDA-authorized test.",
         "rank_score_estimate": 0.88,
         "chembl_id": "CHEMBL1418020",
         "evidence_sources": ["FDA_APPROVAL", "KEYNOTE-158"],
@@ -109,7 +109,7 @@ _MSI_HIGH_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "MSI-H/dMMR",
-        "evidence_note": "FDA-approved for MSI-H/dMMR unresectable/metastatic solid tumours (KEYNOTE-016/158/164/169/177, 2017 accelerated/2020 regular)",
+        "evidence_note": "FDA-approved for MSI-H/dMMR unresectable/metastatic solid tumours (KEYNOTE-158/164; accelerated approval 2017, regular approval 2023). Requires a validated MSI-H/dMMR assay; a mismatch-repair gene variant is only a proxy",
         "rank_score_estimate": 0.92,
         "chembl_id": "CHEMBL1418020",
         "evidence_sources": ["FDA_APPROVAL", "KEYNOTE-016", "KEYNOTE-177"],
@@ -120,7 +120,7 @@ _MSI_HIGH_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "MSI-H/dMMR",
-        "evidence_note": "FDA-approved for MSI-H/dMMR recurrent/advanced endometrial cancer and other solid tumours (GARNET, 2021)",
+        "evidence_note": "FDA-approved for dMMR endometrial cancer and dMMR solid tumours after prior treatment (GARNET); also dMMR/MSI-H locally advanced rectal cancer (AZUR-1, accelerated approval October 2026)",
         "rank_score_estimate": 0.82,
         "chembl_id": "CHEMBL4523634",
         "evidence_sources": ["FDA_APPROVAL", "GARNET"],
@@ -131,7 +131,7 @@ _MSI_HIGH_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "MSI-H/dMMR",
-        "evidence_note": "FDA-approved for MSI-H/dMMR metastatic colorectal cancer (CheckMate 142, 2017)",
+        "evidence_note": "FDA-approved for MSI-H/dMMR metastatic colorectal cancer (CheckMate 142; with ipilimumab first-line, CheckMate 8HW, 2025). Colorectal cancer only",
         "rank_score_estimate": 0.80,
         "chembl_id": "CHEMBL1827680",
         "evidence_sources": ["FDA_APPROVAL", "CheckMate-142"],
@@ -157,10 +157,10 @@ _HRD_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "HRD/BRCA",
-        "evidence_note": "FDA-approved for gBRCA-mutated ovarian cancer and HRD prostate cancer (ARIEL3/TRITON2)",
+        "evidence_note": "FDA-approved for BRCA-mutation-associated ovarian cancer maintenance (ARIEL3) and for deleterious BRCA-mutated (germline and/or somatic) metastatic castration-resistant prostate cancer after androgen receptor-directed therapy (TRITON3, regular approval December 2025)",
         "rank_score_estimate": 0.80,
         "chembl_id": "CHEMBL474328",
-        "evidence_sources": ["FDA_APPROVAL", "ARIEL3", "TRITON2"],
+        "evidence_sources": ["FDA_APPROVAL", "ARIEL3", "TRITON3"],
     },
     {
         "drug_name": "Niraparib",
@@ -168,7 +168,7 @@ _HRD_DRUGS: list[dict] = [
         "oncokb_level": "LEVEL_1",
         "approval_status": "Approved",
         "biomarker_trigger": "HRD",
-        "evidence_note": "FDA-approved for ovarian/fallopian/peritoneal cancer regardless of BRCA status when HRD-positive (PRIMA/NOVA trials)",
+        "evidence_note": "FDA-approved for ovarian/fallopian/peritoneal cancer: first-line maintenance (PRIMA); second-line maintenance only with germline BRCA mutations (NOVA, restricted by FDA in 2022); HRD-positive advanced disease after three or more prior regimens",
         "rank_score_estimate": 0.78,
         "chembl_id": "CHEMBL3301610",
         "evidence_sources": ["FDA_APPROVAL", "PRIMA", "NOVA"],

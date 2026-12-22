@@ -80,6 +80,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "evidence_note": "FDA-approved for BRAF V600E metastatic CRC (BEACON trial, NCT02928224). Median OS 8.4 vs 5.4 months.",
         "trigger_genes": {"BRAF"},
         "cancer_type_context": "colorectal",
+        "strict": True,
         "trial_ids": ["NCT02928224"],
     },
     # ── CDK4/6 + endocrine therapy ────────────────────────────────────────────
@@ -146,7 +147,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "MET amplification is the most common (20-30%) bypass resistance mechanism to osimertinib in EGFR-mutant NSCLC. Adding MET inhibitor restores sensitivity.",
         "combination_score": 0.83,
         "evidence_level": "LEVEL_3A",
-        "evidence_note": "TATTON phase 1b (NCT02143466): about 30% ORR after a third-generation EGFR TKI. Phase 3 SAFFRON (NCT05261399) is the confirmatory trial. Savolitinib is not FDA approved.",
+        "evidence_note": "TATTON phase 1b (NCT02143466): 33% ORR in the cohort after a third-generation EGFR TKI. Phase 3 SAFFRON (NCT05261399) has reported positive results and the FDA decision is pending. Savolitinib is not FDA approved.",
         "trigger_genes": {"EGFR", "MET"},
         "trial_ids": ["NCT02143466", "NCT05261399"],
     },
@@ -180,11 +181,11 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "synergy_rationale": "PD-1 + CTLA-4 dual checkpoint blockade — complementary mechanisms: PD-1 restores exhausted T cells; CTLA-4 expands T-cell pool in lymph nodes. Synergistic in melanoma and NSCLC.",
         "combination_score": 0.90,
         "evidence_level": "LEVEL_1",
-        "evidence_note": "FDA-approved: melanoma (CheckMate 067), NSCLC with PD-L1 of 1% or more and no EGFR/ALK alteration (CheckMate 227), mesothelioma (CheckMate 743), CRC MSI-H (CheckMate 142).",
+        "evidence_note": "FDA-approved: melanoma (CheckMate 067), NSCLC with PD-L1 of 1% or more and no EGFR/ALK alteration (CheckMate 227), mesothelioma (CheckMate 743), first-line MSI-H/dMMR colorectal cancer (CheckMate 8HW).",
         "trigger_genes": set(),
         "trial_ids": ["NCT01844505", "NCT02477826"],
     },
-    # ── KRAS G12C + SOS1 ─────────────────────────────────────────────────────
+    # ── KRAS G12C colorectal ─────────────────────────────────────────────────
     {
         "drugs": ["Sotorasib", "Panitumumab"],
         "synergy_type": "bypass_resistance",
@@ -194,6 +195,7 @@ _APPROVED_COMBINATIONS: list[dict] = [
         "evidence_note": "FDA-approved for KRAS G12C metastatic CRC after fluoropyrimidine, oxaliplatin and irinotecan. CodeBreaK 300 (NCT05198934).",
         "trigger_genes": {"KRAS"},
         "cancer_type_context": "colorectal",
+        "strict": True,
         "trial_ids": ["NCT05198934"],
     },
 ]
@@ -236,6 +238,13 @@ def score_combinations(
         drugs_lower = {d.lower() for d in drug_names}
         if not (drugs_lower & ranked_names_lower):
             continue
+        if combo.get("strict"):
+            if not drugs_lower <= ranked_names_lower:
+                continue
+            if combo.get("trigger_genes") and not (combo["trigger_genes"] & gene_set):
+                continue
+            if combo.get("cancer_type_context") and combo["cancer_type_context"].lower() not in ct_lower:
+                continue
 
         # Check gene trigger relevance
         trigger_genes: set[str] = combo.get("trigger_genes", set())

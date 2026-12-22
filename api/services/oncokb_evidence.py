@@ -391,7 +391,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("KRAS", "G12C"): {
         "sotorasib": "LEVEL_1",
         "adagrasib": "LEVEL_1",
-        "cetuximab": "LEVEL_3A",   # combo with adagrasib in CRC (CodeBreak 300 / KRYSTAL-10)
+        "cetuximab": "LEVEL_3A",   # anti-EGFR partner in CRC combinations (adagrasib+cetuximab approval withdrawn September 2026)
         "divarasib": "LEVEL_3A",   # Phase 2 data (GDC-6036), not yet FDA-approved
     },
     # ── ALK ───────────────────────────────────────────────────────────────────
@@ -626,7 +626,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("FGFR2", "FUSION"): {
         "pemigatinib": "LEVEL_1",
         "futibatinib": "LEVEL_1",
-        "infigratinib": "LEVEL_2",
+        "infigratinib": "LEVEL_3B",
     },
     ("FGFR3", "S249C"): {
         "erdafitinib": "LEVEL_1",
@@ -634,7 +634,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("FGFR3", "FUSION"): {
         "erdafitinib": "LEVEL_1",
         "pemigatinib": "LEVEL_2",
-        "infigratinib": "LEVEL_2",  # BLC2001 ph2 (FGFR3-altered UC); withdrawn US Aug 2023 (commercial, not safety)
+        "infigratinib": "LEVEL_3B",  # BLC2001 ph2 (FGFR3-altered UC); withdrawn US Aug 2023 (commercial, not safety)
     },
     # ── NTRK ──────────────────────────────────────────────────────────────────
     ("NTRK1", "FUSION"): {
@@ -680,7 +680,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     # Tazemetostat (Tazverik) FDA-approved 2020 for relapsed/refractory FL with
     # EZH2 activating mutations (SYMPHONY trial). LEVEL_1 for FL; LEVEL_2 for other.
     ("EZH2", "Y646N"): {
-        "tazemetostat": "LEVEL_1",
+        "tazemetostat": "LEVEL_3B",
     },
     # ── AR ────────────────────────────────────────────────────────────────────
     ("AR", "AMPLIFICATION"): {
@@ -1098,7 +1098,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("HRAS", "G13V"):               {},
 
     # ── FGFR1 amplification/mutation — infigratinib/pemigatinib ─────────────
-    ("FGFR1", "AMPLIFICATION"):     {"infigratinib": "LEVEL_2", "erdafitinib": "LEVEL_2"},
+    ("FGFR1", "AMPLIFICATION"):     {"infigratinib": "LEVEL_3B", "erdafitinib": "LEVEL_2"},
     ("FGFR1", "K656E"):             {"erdafitinib": "LEVEL_2"},
     ("FGFR1", "N546K"):             {"erdafitinib": "LEVEL_2"},
 
@@ -1108,7 +1108,7 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("FGFR4", "N535K"):             {},
 
     # ── ERBB3 (HER3) — patritumab deruxtecan ────────────────────────────────
-    ("ERBB3", "AMPLIFICATION"):     {"patritumab-deruxtecan": "LEVEL_2"},
+    ("ERBB3", "AMPLIFICATION"):     {"patritumab-deruxtecan": "LEVEL_3B"},
     ("ERBB3", "V104L"):             {"patritumab-deruxtecan": "LEVEL_3"},
 
     # ── ERBB4 (HER4) — neratinib activity in HER4-altered tumours ────────────
@@ -1324,10 +1324,10 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     ("RUNX1", "RUNTDOMAINMUT"):    {"azacitidine": "LEVEL_2"},
 
     # ── EZH2 additional variants ─────────────────────────────────────────────
-    ("EZH2", "F687L"):              {"tazemetostat": "LEVEL_1"},
-    ("EZH2", "A677G"):              {"tazemetostat": "LEVEL_1"},
-    ("EZH2", "Y646F"):              {"tazemetostat": "LEVEL_1"},
-    ("EZH2", "Y646H"):              {"tazemetostat": "LEVEL_1"},
+    ("EZH2", "F687L"):              {"tazemetostat": "LEVEL_3B"},
+    ("EZH2", "A677G"):              {"tazemetostat": "LEVEL_3B"},
+    ("EZH2", "Y646F"):              {"tazemetostat": "LEVEL_3B"},
+    ("EZH2", "Y646H"):              {"tazemetostat": "LEVEL_3B"},
 
     # ── CALR additional variant ───────────────────────────────────────────────
     ("CALR", "TYPE2"):              {"ruxolitinib": "LEVEL_1", "fedratinib": "LEVEL_2"},
@@ -1467,12 +1467,12 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     #   - HR+/HER2- breast (SG-TROPiCS-02) — 2023
     # Datopotamab deruxtecan (Dato-DXd) FDA-approved 2024 for NSCLC + HR+/HER2- breast.
     ("TACSTD2", "OVEREXPRESSION"):  {
-        "sacituzumab govitecan": "LEVEL_1",
-        "datopotamab deruxtecan": "LEVEL_1",
+        "sacituzumab govitecan": "LEVEL_3B",
+        "datopotamab deruxtecan": "LEVEL_3B",
     },
     ("TACSTD2", "AMPLIFICATION"):   {
-        "sacituzumab govitecan": "LEVEL_1",
-        "datopotamab deruxtecan": "LEVEL_1",
+        "sacituzumab govitecan": "LEVEL_3B",
+        "datopotamab deruxtecan": "LEVEL_3B",
     },
 
     # ── NECTIN4 — Urothelial carcinoma ───────────────────────────────────────
@@ -1489,8 +1489,8 @@ _LEVEL_TABLE: dict[tuple[str, str], dict[str, str]] = {
     # Patritumab deruxtecan (HER3-DXd) FDA-accelerated approval Jan 2025
     # for HER3-expressing NSCLC after EGFR-targeted therapy + platinum (HERTHENA-Lung01).
     # Already present in primary table (line ~908); adding EXPRESSION key as fallback.
-    ("ERBB3", "OVEREXPRESSION"):    {"patritumab deruxtecan": "LEVEL_1"},
-    ("ERBB3", "AMPLIFICATION"):     {"patritumab deruxtecan": "LEVEL_2"},
+    ("ERBB3", "OVEREXPRESSION"):    {"patritumab deruxtecan": "LEVEL_3B"},
+    ("ERBB3", "AMPLIFICATION"):     {"patritumab deruxtecan": "LEVEL_3B"},
 
     # ── FRα (FOLR1) — Ovarian cancer / Endometrial cancer ───────────────────
     # Mirvetuximab soravtansine (Elahere) FDA-approved Nov 2022 (SORAYA trial),
@@ -2709,7 +2709,7 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
     ): {
         "mode": "replace",
         "drugs": {
-            "tazemetostat": "LEVEL_1",
+            "tazemetostat": "LEVEL_3B",
         },
     },
     (
@@ -2719,7 +2719,7 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
     ): {
         "mode": "replace",
         "drugs": {
-            "tazemetostat": "LEVEL_1",
+            "tazemetostat": "LEVEL_3B",
         },
     },
     # PIK3CA breast cancer context.
@@ -2822,10 +2822,9 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
     },
 
     # ── KRAS G12C COLORECTAL context ─────────────────────────────────────────
-    # Sotorasib+panitumumab FDA-approved Feb 2024 for KRAS G12C CRC (CodeBreak 300).
-    # Adagrasib+cetuximab FDA-approved 2024 for KRAS G12C CRC (KRYSTAL-10).
-    # Cetuximab is LEVEL_1 (adagrasib combo) — keep above panitumumab to stay in top-3.
-    # Panitumumab LEVEL_2 to avoid displacing cetuximab from top-3 ranking slots.
+    # Sotorasib+panitumumab FDA-approved January 2025 for KRAS G12C CRC (CodeBreaK 300).
+    # The accelerated approval of adagrasib+cetuximab was withdrawn on 1 September 2026
+    # after KRYSTAL-10 missed its PFS and OS endpoints, so cetuximab is no longer LEVEL_1.
     (
         "KRAS",
         "G12C",
@@ -2835,8 +2834,8 @@ _CANCER_CONTEXT_OVERRIDES: dict[tuple[str, str, str], dict[str, object]] = {
         "drugs": {
             "sotorasib": "LEVEL_1",
             "adagrasib": "LEVEL_1",
-            "cetuximab": "LEVEL_1",     # adagrasib+cetuximab (KRYSTAL-10, FDA 2024)
-            "panitumumab": "LEVEL_2",   # sotorasib+panitumumab (CodeBreak 300, FDA 2024); L2 to keep cetuximab in top-3
+            "panitumumab": "LEVEL_1",   # sotorasib+panitumumab (CodeBreaK 300, FDA January 2025)
+            "cetuximab": "LEVEL_2",     # adagrasib+cetuximab approval withdrawn September 2026
         },
     },
 
