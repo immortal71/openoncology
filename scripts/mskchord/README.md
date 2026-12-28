@@ -20,7 +20,9 @@ benchmarkable subset for a mutation-matched ranker.
   - and, with `--results <path>`, the ranker's top-3 hit rate on the
     benchmarkable subset.
 - `validation_results/msk_chord_targeted_cohort.json` — written by the fetch
-  script and ignored by git. MSK CHORD is licensed CC BY-NC-ND 4.0, so patient-level files are not redistributed here.
+  script and ignored by git. The script does not refetch fusions, which came
+  from cBioPortal's structural-variant endpoint; rescoring without them gives
+  2,222 benchmarkable patients, not 2,505. MSK CHORD is licensed CC BY-NC-ND 4.0, so patient-level files are not redistributed here.
   The reported run used the cohort as fetched on 2026-10-26; a later fetch
   may differ.
 

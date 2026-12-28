@@ -511,7 +511,7 @@ The scientific owner should decide what the ranking run can persist for each can
   - `scripts/mskchord/fetch_mskchord.py` pulls the 5,377 MSK-CHORD patients who received a targeted therapy, plus their mutations and discrete CNAs for 56 actionable genes, via the cBioPortal API and the datahub timeline tables.
   - `scripts/mskchord/targeted_drug_targets.py` is the per-drug map of the alterations that justify each targeted drug under its FDA label (EGFR TKIs → any EGFR mutation, sotorasib → KRAS G12C, trastuzumab → ERBB2 amplification, PARP inhibitors → BRCA/HRR). This is the ground truth; the ranker does not substitute it.
   - `scripts/mskchord/score_mskchord.py` reports ground-truth coverage and, with `--results`, the ranker's top-3 hit rate on the benchmarkable subset.
-  - `validation_results/msk_chord_targeted_cohort.json` is the pre-fetched cohort as of 2026-10-26.
+  - The cohort was pre-fetched on 2026-10-26. Its file, the ranker runs and the fusion extract were removed from the repository on 2026-12-28 under the MSK CHORD CC BY-NC-ND 4.0 licence.
 - **Numbers (2026-10-27, after fusions, CIViC filter and insertion-order ranking)**:
   - 5,190 patients with targeted-therapy events + alteration data.
   - **2,505 benchmarkable** (alteration matches the drug they received under its label).
@@ -524,7 +524,7 @@ The scientific owner should decide what the ranking run can persist for each can
   - With fusions + CIViC target-filter + preserved OncoKB clinical order (2026-10-27, afternoon): 2,236 of 2,505 benchmarkable; 91.3% exact / 100.0% same-class on ran-on.
   - **With CNA path (ERBB2 amplification, CDKN2A deep deletion) wired into the qualifying-alteration emitter (2026-10-27, evening): 2,466 of 2,505 benchmarkable (98.4% coverage); 84.9% top-3 exact / 100.0% top-3 same-class on ran-on; 70.6% top-1 exact / 99.5% top-1 same-class.**
   - Head-to-head vs an OncoKB-only baseline (same scorer, same cohort, same qualifying-alteration logic, only the CIViC fallback stripped): coverage 85.9% → 98.4% (+12.6 pp); top-3 exact 73.7% → 83.6% (+9.9 pp); top-3 class 85.9% → 98.4% (+12.6 pp).
-  - Fusions: 389 patients in the targeted cohort carry an actionable fusion, pulled via cBioPortal `/structural-variant/fetch`; stored in `validation_results/msk_chord_fusions.json`.
+  - Fusions: 389 patients in the targeted cohort carry an actionable fusion, pulled via cBioPortal `/structural-variant/fetch`; stored locally; the file is no longer redistributed.
   - Runner: `scripts/mskchord/run_openoncology_on_mskchord.py`; CIViC data: `validation_results/civic_actionable_evidence.json`; metrics dump: `validation_results/msk_chord_scored_metrics.json`.
 - **Preprint**: `preprints/msk_chord_benchmark.md` is a Research-Square-ready 3-page tech note describing the cohort, scorer, head-to-head and per-cancer breakdown. Not yet submitted.
 - **Known residual limit**: the ranker is not line-of-therapy aware. The 221 ERBB2-amp breast patients on later-line HER2 drugs (lapatinib, neratinib, tucatinib, trastuzumab emtansine) correctly match on class (100%) but miss on exact drug because OncoKB ranks trastuzumab/pertuzumab first. This is the chief driver of breast-cancer top-3 exact being 64% while class is 100%. A follow-up could rank by first-vs-later line.
