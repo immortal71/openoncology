@@ -106,12 +106,20 @@ class TestEvidenceFirst:
 
 
 class TestFallingBackIsSafe:
-    """The policy must never be able to empty the pool."""
+    """The policy must never be able to empty the pool.
+
+    One exception, and it is the opposite case rather than a weakening of
+    this one: with no variant name at all there is no variant-specific
+    question to ask, and the gene-derived pool would stand in for a variant
+    the table never answered for. That case returns nothing and is pinned in
+    test_variant_name_plumbing.py. Here the variant is named and the table
+    simply has nothing for it.
+    """
 
     def test_empty_table_keeps_the_repurposing_pool(self, policy, table):
         policy("evidence_first")
         table({})
-        assert w._apply_candidate_pool_policy(list(_POOL), "NF2", None) == _POOL
+        assert w._apply_candidate_pool_policy(list(_POOL), "NF2", "L535P") == _POOL
 
     def test_table_of_only_resistance_keeps_the_pool(self, policy, table):
         policy("evidence_first")
