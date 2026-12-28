@@ -100,17 +100,19 @@ A prospective pilot of the ranker is planned beside a live tumor board at a Nepa
 
 | Item | Path | Open |
 |---|---|---|
-| Cohort file | `validation_results/msk_chord_targeted_cohort.json` | yes |
-| Fusion file | `validation_results/msk_chord_fusions.json` | yes |
+| Cohort file | regenerate with `scripts/mskchord/fetch_mskchord.py` | not redistributed |
+| Fusion file | cBioPortal `/structural-variant/fetch` | not redistributed |
 | Ground-truth map | `scripts/mskchord/targeted_drug_targets.py` | yes |
 | Ranker runner | `scripts/mskchord/run_openoncology_on_mskchord.py` | yes |
 | Scorer | `scripts/mskchord/score_mskchord.py` | yes |
-| Ranker results | `validation_results/msk_chord_openoncology_run.json` | yes |
-| Baseline results | `validation_results/msk_chord_oncokb_only_run.json` | yes |
+| Ranker results | totals in `validation_results/msk_chord_scored_metrics.json` | totals only |
+| Baseline results | totals in `scripts/mskchord/README.md` | totals only |
 | CIViC evidence | `validation_results/civic_actionable_evidence.json` | yes |
-| MSK CHORD cohort source | cBioPortal `msk_chord_2024` | public |
+| MSK CHORD cohort source | cBioPortal `msk_chord_2024` | CC BY-NC-ND 4.0 |
 | CIViC source | civicdb.org/releases/main | public, CC0 |
 | OncoKB source | oncokb.org (static dump) | restricted-use licence |
+
+Repository note, December 28, 2026: patient-level files were removed because the MSK CHORD licence (CC BY-NC-ND 4.0) restricts redistribution. The published version lists them as open.
 
 All computation runs on a single commodity machine (<1 minute end to end for the ranker; <2 seconds for the scorer).
 

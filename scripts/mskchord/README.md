@@ -19,8 +19,10 @@ benchmarkable subset for a mutation-matched ranker.
   - ground-truth coverage (which patients are benchmarkable),
   - and, with `--results <path>`, the ranker's top-3 hit rate on the
     benchmarkable subset.
-- `validation_results/msk_chord_targeted_cohort.json` — the pre-fetched
-  cohort as of 2026-10-26.
+- `validation_results/msk_chord_targeted_cohort.json` — written by the fetch
+  script and ignored by git. MSK CHORD is licensed CC BY-NC-ND 4.0, so patient-level files are not redistributed here.
+  The reported run used the cohort as fetched on 2026-10-26; a later fetch
+  may differ.
 
 ## Known limits
 
@@ -100,7 +102,8 @@ before vemurafenib), which matches how patients are actually prescribed.
 CIViC data file: `validation_results/civic_actionable_evidence.json`,
 derived from the nightly `AcceptedClinicalEvidenceSummaries.tsv` release at
 https://civicdb.org/releases/main.
-Fusion data file: `validation_results/msk_chord_fusions.json`, pulled from
+Fusion data file (not redistributed, see Files above):
+`validation_results/msk_chord_fusions.json`, pulled from
 cBioPortal's `/structural-variant/fetch` endpoint for all 5,399 MSK CHORD
 samples (389 patients carry a fusion in an actionable gene).
 
