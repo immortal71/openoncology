@@ -5,7 +5,7 @@ import { atlasSans } from "@/lib/atlas-font";
 import { DEMO_ID } from "@/lib/demo-data";
 import { featuredCase } from "@/lib/featured-case";
 
-export const metadata: Metadata = { title: "Evidence Atlas | OpenOncology", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "OpenOncology | Tumor mutations matched to cancer drug evidence", robots: { index: false, follow: false } };
 
 const CASE_HREF = `/results/${DEMO_ID}`;
 const KRAS_G12C_ROW: Record<string, { label: string; value: string }> = { "KRAS G12C": { label: "VCF row · GRCh38", value: "chr12 25245351 C>A" } };
