@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { DEMO_ID } from "@/lib/demo-data";
 import { useAuth } from "@/components/providers/AuthProvider";
 
 function LoginContent() {
@@ -40,7 +41,7 @@ function LoginContent() {
             {isLoading ? "Checking session..." : "Continue with Keycloak"}
           </Button>
         ) : (
-          <Link href="/atlas" className="block text-sm font-medium underline underline-offset-4">
+          <Link href={`/results/${DEMO_ID}`} className="block text-sm font-medium underline underline-offset-4">
             Explore the example case
           </Link>
         )}
