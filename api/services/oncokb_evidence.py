@@ -3696,6 +3696,19 @@ def _get_all_drugs_for_variant_internal(
     gene_upper = _normalise_gene(gene)
     alt_norm = _normalise_alteration(alteration).upper()
 
+    # A variant with no name is not a variant with no evidence: it is a
+    # question that was never asked. The substring fallback below treats the
+    # empty string as a substring of every stored key, so a blank alteration
+    # used to come back with whichever entry for this gene happened to be
+    # stored first, and an EGFR exon 20 insertion was answered with the drugs
+    # for an exon 19 deletion. Refuse the lookup instead.
+    if not alt_norm:
+        logger.warning(
+            "[OncoKB] blank alteration for %s; returning no drugs rather than "
+            "the gene's first stored entry", gene_upper,
+        )
+        return {}, set()
+
     # ── Compound variant handling (e.g. "T790M+C797S") ────────────────────
     if "+" in alt_norm:
         parts = [p.strip() for p in alt_norm.split("+") if p.strip()]
@@ -3812,6 +3825,9 @@ def get_all_drugs_for_variant_live(
     Use this function in benchmarks, demo scripts, and any offline analysis
     that should reflect live-API performance when a token is available.
     """
+    if not _normalise_alteration(alteration):
+        return {}
+
     token = _get_oncokb_token()
 
     def _merge_live_with_static_safety(live: dict[str, str]) -> dict[str, str]:
