@@ -183,7 +183,10 @@ export function AtlasHome({ data }: { data: AtlasData }) {
           type: "lines",
           mask: "lines",
           autoSplit: true,
-          onSplit: (self) => gsap.from(self.lines, { yPercent: 105, duration: 1.1, ease: "power4.out", stagger: 0.08 }),
+          onSplit: (self) => {
+            gsap.set(self.masks, { paddingBottom: "0.14em", marginBottom: "-0.14em" });
+            return gsap.from(self.lines, { yPercent: 120, duration: 1.1, ease: "power4.out", stagger: 0.08 });
+          },
         });
         gsap.from("[data-hero-in]", { y: 14, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.07, delay: 0.35 });
         gsap.from("[data-art]", { opacity: 0, duration: 1.6, ease: "power2.out", delay: 0.1 });
