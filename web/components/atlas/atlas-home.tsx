@@ -162,7 +162,7 @@ const FAQ = [
   { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centres on the first targetable mutation. It doesn't replace OncoKB." },
   { q: "What does the evidence score mean?", a: "A weighted combination of the evidence found for a drug, used to rank candidates within one case. It is not a probability that a patient will respond." },
   { q: "Is this clinical advice?", a: "No. OpenOncology is a research prototype. Every result needs independent review by a licensed oncologist before any treatment decision." },
-  { q: "Can we use it today?", a: "The code is open source; a hosted workspace is planned and there are no hospital deployments yet. The featured case is an example, not a real patient." },
+  { q: "Can we use it today?", a: "You can run the open-source code yourself. Case submission on this site is limited to invited reviewers. A full hosted workspace is planned, and there are no hospital deployments yet. The featured case is an example, not a real patient." },
 ];
 
 export function AtlasHome({ data }: { data: AtlasData }) {
@@ -259,7 +259,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
           <div className={wrap}>
             <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
               <div className="max-w-[390px]">
-                <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Why did Sotorasib rank first?</h2>
+                <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Two drugs rank almost level.</h2>
                 <p className="mt-5 text-[16px] leading-7 text-[#625E68]">In this KRAS G12C case, two candidates rank closely. Select a candidate to compare the evidence shown for each.</p>
                 <Link href={data.shot.caseHref} className="mt-4 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the case →</Link>
                 <ProofEvidence data={data.shot} id={proofId} />
