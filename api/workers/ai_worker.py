@@ -187,14 +187,24 @@ def run_ai_analysis(
             top_mutation = targetable_mutations[0]
             target_gene = top_mutation.gene
 
-            # Derive protein variant for AlphaFold (e.g. "L858R" from HGVS p.Leu858Arg)
-            top_variant = _hgvs_to_short(top_mutation.hgvs_notation) if top_mutation.hgvs_notation else None
+            # Two different variant strings, for two different purposes.
+            # The short substitution form is what AlphaFold's apply_mutation
+            # can act on, and it only exists for a single amino acid swap.
+            # Every lookup that asks "what is this variant" needs the name the
+            # lab reported, which for a deletion, insertion, frameshift,
+            # splice change, exon skipping or fusion is the only name there is.
+            structure_variant = (
+                _hgvs_to_short(top_mutation.hgvs_notation)
+                if top_mutation.hgvs_notation
+                else None
+            )
+            top_variant = _evidence_variant_name(top_mutation.hgvs_notation)
 
             # Aggregate candidate drugs from multiple evidence sources, then
             # score them against the mutation-specific structure when possible.
             drugs, alphafold_pdb_path, excluded_candidates = _query_repurposing_candidates(
                 target_gene,
-                protein_variant=top_variant,
+                protein_variant=structure_variant,
                 hgvs=top_mutation.hgvs_notation,
                 cancer_type=cancer_type,
                 submission_id=submission_id,
@@ -222,6 +232,22 @@ def run_ai_analysis(
                 excluded_candidates = list(excluded_candidates) + not_indicated
             except Exception as exc:  # noqa: BLE001 - never fail a case on the gate
                 logger.warning("[ai] indication gate unavailable (%s); unfiltered", exc)
+
+            # Compound resistance, read from the patient's own variant list.
+            # The table saying osimertinib is resistant for EGFR T790M with
+            # C797S was only ever reached by a script, so a patient carrying
+            # both was offered the drug they are already progressing on. Only
+            # variants in the same gene as the candidates count, because that
+            # is what the table is keyed on.
+            same_gene_alterations = [
+                m.hgvs_notation
+                for m in mutations
+                if m.hgvs_notation and (m.gene or "").upper() == (target_gene or "").upper()
+            ]
+            drugs, compound_resistant = _partition_compound_resistance(
+                drugs, target_gene, same_gene_alterations
+            )
+            excluded_candidates = list(excluded_candidates) + compound_resistant
 
             # Score each drug using the composite ranking algorithm
             from ai.ranking import rank_candidates
@@ -722,6 +748,98 @@ def _hgvs_to_short(hgvs_p: str) -> str | None:
     return None
 
 
+def _evidence_variant_name(hgvs_p: str | None) -> str | None:
+    """Return the variant name to ask the evidence sources about.
+
+    `_hgvs_to_short` answers for a single amino acid substitution and a stop
+    code, and None for everything else. Passing that None on left the evidence
+    lookup and the indication check asking about a blank variant, which
+    matched the first entry stored for the gene and failed every rule that
+    requires a fusion or exon 14 skipping. The reported name is the answer for
+    those classes, so it is what gets passed on; the short form is still
+    preferred where it exists, because the tables and aliases are written
+    around it.
+
+    None means there is no name at all, which is not the same as a name
+    nothing recognises. A name nothing recognises returns no drugs.
+    """
+    if not hgvs_p or not hgvs_p.strip():
+        return None
+    return _hgvs_to_short(hgvs_p) or hgvs_p.strip()
+
+
+def _targetable_variant_labels(targetable) -> str:
+    """Name the variants a report found nothing for.
+
+    An empty drug list for a variant whose name the evidence table does not
+    hold must read as that variant having no match, not as the gene having
+    none, so the variant is named where the report says it came up empty.
+    """
+    labels = []
+    for mutation in targetable:
+        variant = _evidence_variant_name(getattr(mutation, "hgvs_notation", None))
+        labels.append(f"{mutation.gene} {variant}" if variant else f"{mutation.gene} (unnamed variant)")
+    return ", ".join(labels) if labels else "variant not named"
+
+
+def _partition_compound_resistance(
+    candidates: list[dict],
+    gene: str,
+    alterations: list[str],
+) -> tuple[list[dict], list[dict]]:
+    """Split out candidates the compound-resistance table rules out.
+
+    services.oncokb_evidence.annotate_compound_resistance holds the rules
+    (EGFR T790M with C797S, ABL1 T315I compounds). It was only ever called
+    from a script, so the app offered a drug the patient's own second variant
+    makes useless. A resistant drug is not a lower-ranked option, so it leaves
+    the candidate list entirely and is returned with its reason for the
+    withheld section of the report.
+    """
+    if not candidates or not gene or len(alterations) < 2:
+        return list(candidates), []
+
+    try:
+        from services.oncokb_evidence import annotate_compound_resistance
+    except Exception as exc:  # noqa: BLE001 - never fail a case on the table
+        logger.warning("[ai] compound resistance table unavailable (%s)", exc)
+        return list(candidates), []
+
+    try:
+        annotated = annotate_compound_resistance(
+            [dict(c) for c in candidates], gene, alterations
+        )
+    except Exception as exc:  # noqa: BLE001 - never fail a case on the table
+        logger.warning("[ai] compound resistance annotation failed (%s)", exc)
+        return list(candidates), []
+
+    variant_note = " + ".join(
+        (_hgvs_to_short(a) or a.strip()) for a in alterations if a and a.strip()
+    )
+    keep: list[dict] = []
+    resistant: list[dict] = []
+    for candidate in annotated:
+        level = str(candidate.get("oncokb_level") or "").upper()
+        if candidate.get("_compound_resistance") and "R" in level.replace("LEVEL_", ""):
+            resistant.append({
+                **candidate,
+                "indication_exclusion": (
+                    f"resistant for {gene} {variant_note}: the compound "
+                    f"resistance table records {level} for this drug"
+                ),
+            })
+        else:
+            keep.append(candidate)
+
+    if resistant:
+        logger.warning(
+            "[ai] %d candidate(s) withheld as resistant for %s %s: %s",
+            len(resistant), gene, variant_note,
+            ", ".join(str(d.get("drug_name")) for d in resistant),
+        )
+    return keep, resistant
+
+
 def _gene_to_uniprot(gene: str) -> str | None:
     """Return UniProt accession for cancer-relevant genes.
 
@@ -1075,6 +1193,18 @@ def _apply_candidate_pool_policy(
     if policy != "evidence_first":
         return drugs
 
+    # No variant name means no variant-specific question can be asked. The
+    # repurposing pool underneath is gene-derived, so returning it here would
+    # hand out another variant's drugs under this variant's heading, which is
+    # the failure this guard exists to stop. An empty pool reads downstream as
+    # no matched evidence for this variant, which is the honest answer.
+    if not (variant or "").strip():
+        logger.warning(
+            "[pool] no usable variant name for %s; no matched evidence for "
+            "this variant", gene,
+        )
+        return []
+
     try:
         from services.oncokb_evidence import get_all_drugs_for_variant_live
 
@@ -1201,7 +1331,7 @@ def _query_repurposing_candidates(
         logger.info("[dgidb] %d approved interactions for %s", len(dgidb_interactions), gene)
 
         # ── Source 3: CIViC / OncoKB supplemental names ──────────────────────
-        variant_name = _hgvs_to_short(hgvs) if hgvs else None
+        variant_name = _evidence_variant_name(hgvs)
         civic_evidence = await get_civic_evidence(gene, variant_name) if variant_name else None
         oncokb_annotation = _query_oncokb(gene, hgvs, cancer_type)
 
@@ -1433,6 +1563,8 @@ def _generate_summary(mutations, targetable, repurposing, excluded=None) -> str:
             f"We found {n_target} targetable mutation(s) in genes: {genes}.",
             "We completed the drug search and did not find an approved cancer "
             "therapy matching these mutations.",
+            "No matched evidence for this variant: "
+            f"{_targetable_variant_labels(targetable)}.",
         ]
         not_oncology = [d for d in excluded if not d.get("indication_exclusion")]
         not_indicated = [d for d in excluded if d.get("indication_exclusion")]
