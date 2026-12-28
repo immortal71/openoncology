@@ -412,13 +412,12 @@ export function AtlasHome({ data }: { data: AtlasData }) {
 
       <footer className="border-t border-[#E2DEE6] text-[#24212B]">
         <div className={`${wrap} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:gap-6`}>
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-8">
             <p className="text-[15px] font-semibold">OpenOncology</p>
             <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-[#625E68]">Open-source tumor evidence matching for sequencing labs and hospital oncology teams.</p>
           </div>
           {[
             { h: "Product", l: [["Submit with an invite code", data.demoHref, false], ["How it works", "#how-it-works", false]] },
-            { h: "Audiences", l: [["For sequencing labs", "#labs", false], ["For hospital teams", "#hospitals", false]] },
             { h: "Methods & source", l: [["Methods", METHODS_URL, true], ["GitHub", REPO_URL, true], ["Report an issue", `${REPO_URL}/issues`, true], ["MIT license", `${REPO_URL}/blob/main/LICENSE`, true]] },
           ].map((g) => (
             <div key={g.h} className="lg:col-span-2">
