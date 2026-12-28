@@ -15,7 +15,7 @@ export const RULES: Rule[] = [
     r1: { kind: "num", text: "0.209 → 0.08" },
   },
   {
-    verb: "Penalise",
+    verb: "Penalize",
     rule: "Safety, up to −0.50",
     l1: { kind: "depends", text: "Depends on the drug" },
     r1: { kind: "depends", text: "Depends on the drug" },

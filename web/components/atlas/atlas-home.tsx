@@ -159,7 +159,7 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
 }
 
 const FAQ = [
-  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centres on the first targetable mutation. It doesn't replace OncoKB." },
+  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centers on the first targetable mutation. It doesn't replace OncoKB." },
   { q: "What does the evidence score mean?", a: "A weighted combination of the evidence found for a drug, used to rank candidates within one case. It is not a probability that a patient will respond." },
   { q: "Is this clinical advice?", a: "No. OpenOncology is a research prototype. Every result needs independent review by a licensed oncologist before any treatment decision." },
   { q: "Can we use it today?", a: "You can run the open-source code yourself. Case submission on this site is limited to invited reviewers. A full hosted workspace is planned, and there are no hospital deployments yet. The featured case is an example, not a real patient." },

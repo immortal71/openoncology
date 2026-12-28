@@ -400,7 +400,7 @@ export function TraceWmA({ r1, changed }: { r1: boolean; changed: boolean }) {
         </p>
         <RuleStrip r1={r1} changed={changed} still={still} />
         <p className="text-[14px] leading-5 text-[#F7F8F8]/55">
-          <span className="font-semibold text-[#F7F8F8]/75">Note:</span> Weights are research defaults, not optimised on outcome data. Rule effects depend on the case, so this example stops at the base score.
+          <span className="font-semibold text-[#F7F8F8]/75">Note:</span> Weights are research defaults, not optimized on outcome data. Rule effects depend on the case, so this example stops at the base score.
         </p>
       </section>
     </div>
