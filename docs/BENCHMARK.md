@@ -6,7 +6,7 @@ Each result belongs to a particular runner, dataset and date. The CHORD lookup e
 
 The October 27, 2026 saved run has 2,505 benchmarkable patients, 2,466 predictions and 2,094 exact top-three hits. Exact top-three agreement is 83.6% across all benchmarkable patients and 84.9% among predictions. Exact-or-class top-three agreement is 98.4% and 100%, respectively. Exact top-one agreement among predictions is 70.6%.
 
-Sources: [metric summary](../validation_results/msk_chord_scored_metrics.json), [saved predictions](../validation_results/msk_chord_openoncology_run.json), [cohort](../validation_results/msk_chord_targeted_cohort.json) and [runner](../scripts/mskchord/run_openoncology_on_mskchord.py).
+Sources: [metric summary](../validation_results/msk_chord_scored_metrics.json) and [runner](../scripts/mskchord/run_openoncology_on_mskchord.py). MSK CHORD is licensed CC BY-NC-ND 4.0, so patient-level files are not redistributed here. The cohort and saved predictions were removed from the repository on December 28, 2026; the metrics are unchanged.
 
 The runner selects qualifying alterations using each patient's received treatment and the benchmark target map. It calls the evidence lookup, sorts by level and uses a CIViC fallback. It does not call the application's full composite ranker. The target map also filters CIViC candidates, uses broad any-mutation rules for several genes and omits cancer context. The runner does not apply the application's indication gate. These choices limit claims of independent, whole-profile or label-specific clinical validation.
 

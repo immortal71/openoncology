@@ -8,7 +8,7 @@ aashish@oncopurpose.com · ORCID 0009-0001-1785-8228 · github.com/immortal71/op
 
 ## Abstract
 
-Precision oncology drug selection currently depends on a molecular tumor board that most hospitals in the world do not have. OpenOncology is an open-source pipeline that takes a tumor's variant file and returns a ranked, cited shortlist of drugs. We measured its agreement with the real prescribing decisions of a large academic cancer centre, using the published MSK CHORD cohort (Memorial Sloan Kettering, Nature 2024; 24,950 patients with IMPACT panel data). Of 5,190 patients who received at least one targeted therapy, 2,505 had a tumor alteration whose FDA label names that drug. On this benchmarkable subset, OpenOncology issued a prediction for 2,466 patients (98.4 %). Its top three contained a drug of the correct molecular class for 2,466 of 2,466 scored patients (100.0 %) and the exact drug the patient actually received for 2,094 of 2,466 (84.9 %). Counting the 39 patients with no prediction as misses, the top-three class rate is 98.4 % and the exact rate is 83.6 %. The top-one drug matched the drug actually received in 70.6 % of scored patients. A head-to-head comparison against an OncoKB-only baseline shows the full pipeline covers 315 additional patients (+12.6 pp), lifts top-three exact agreement by +9.9 pp and top-three class agreement by +12.6 pp. The scorer, the fully filtered cohort, both ranker runs, and the fusion extract are published in the project repository.
+Precision oncology drug selection currently depends on a molecular tumor board that most hospitals in the world do not have. OpenOncology is an open-source pipeline that takes a tumor's variant file and returns a ranked, cited shortlist of drugs. We measured its agreement with the real prescribing decisions of a large academic cancer centre, using the published MSK CHORD cohort (Memorial Sloan Kettering, Nature 2024; 24,950 patients with IMPACT panel data). Of 5,190 patients who received at least one targeted therapy, 2,505 had a tumor alteration whose FDA label names that drug. On this benchmarkable subset, OpenOncology issued a prediction for 2,466 patients (98.4 %). Its top three contained a drug of the correct molecular class for 2,466 of 2,466 scored patients (100.0 %) and the exact drug the patient actually received for 2,094 of 2,466 (84.9 %). Counting the 39 patients with no prediction as misses, the top-three class rate is 98.4 % and the exact rate is 83.6 %. The top-one drug matched the drug actually received in 70.6 % of scored patients. A head-to-head comparison against an OncoKB-only baseline shows the full pipeline covers 315 additional patients (+12.6 pp), lifts top-three exact agreement by +9.9 pp and top-three class agreement by +12.6 pp. The scorer and the cohort filter are published in the project repository. The cohort, the ranker runs and the fusion extract are not redistributed: MSK CHORD is licensed CC BY-NC-ND 4.0. `scripts/mskchord/fetch_mskchord.py` refetches mutations and copy-number data, but not fusions, which were pulled separately from cBioPortal's structural-variant endpoint. Rescoring without fusions gives 2,222 benchmarkable patients, not 2,505.
 
 ## 1. Background
 
@@ -22,7 +22,7 @@ An earlier internal benchmark reported 100 % agreement with an oncologist on 20 
 
 ### 2.1 Cohort
 
-We used the MSK CHORD cohort [5], published in *Nature* 2024, which contains 24,950 patients profiled on the MSK IMPACT panel, with structured treatment timelines, somatic mutations, discrete copy-number alterations, and (via the cBioPortal structural-variant endpoint) gene fusions. We restricted to patients who received at least one targeted therapy drug, giving 5,190 patients, 56 actionable genes, and 423 patients with at least one fusion in an actionable gene (389 inside the targeted-therapy cohort). The cohort file as of 2026-10-27 is at `validation_results/msk_chord_targeted_cohort.json`.
+We used the MSK CHORD cohort [5], published in *Nature* 2024, which contains 24,950 patients profiled on the MSK IMPACT panel, with structured treatment timelines, somatic mutations, discrete copy-number alterations, and (via the cBioPortal structural-variant endpoint) gene fusions. We restricted to patients who received at least one targeted therapy drug, giving 5,190 patients, 56 actionable genes, and 423 patients with at least one fusion in an actionable gene (389 inside the targeted-therapy cohort). The cohort was filtered on 2026-10-27. Its file is not redistributed, for the licence reason given in section 5.
 
 ### 2.2 Ground truth
 
@@ -100,17 +100,19 @@ A prospective pilot of the ranker is planned beside a live tumor board at a Nepa
 
 | Item | Path | Open |
 |---|---|---|
-| Cohort file | `validation_results/msk_chord_targeted_cohort.json` | yes |
-| Fusion file | `validation_results/msk_chord_fusions.json` | yes |
+| Cohort file | regenerate with `scripts/mskchord/fetch_mskchord.py` | not redistributed |
+| Fusion file | cBioPortal `/structural-variant/fetch` | not redistributed |
 | Ground-truth map | `scripts/mskchord/targeted_drug_targets.py` | yes |
 | Ranker runner | `scripts/mskchord/run_openoncology_on_mskchord.py` | yes |
 | Scorer | `scripts/mskchord/score_mskchord.py` | yes |
-| Ranker results | `validation_results/msk_chord_openoncology_run.json` | yes |
-| Baseline results | `validation_results/msk_chord_oncokb_only_run.json` | yes |
+| Ranker results | totals in `validation_results/msk_chord_scored_metrics.json` | totals only |
+| Baseline results | totals in `scripts/mskchord/README.md` | totals only |
 | CIViC evidence | `validation_results/civic_actionable_evidence.json` | yes |
-| MSK CHORD cohort source | cBioPortal `msk_chord_2024` | public |
+| MSK CHORD cohort source | cBioPortal `msk_chord_2024` | CC BY-NC-ND 4.0 |
 | CIViC source | civicdb.org/releases/main | public, CC0 |
 | OncoKB source | oncokb.org (static dump) | restricted-use licence |
+
+Repository note, December 28, 2026: patient-level files were removed because the MSK CHORD licence (CC BY-NC-ND 4.0) restricts redistribution. The published version lists them as open.
 
 All computation runs on a single commodity machine (<1 minute end to end for the ranker; <2 seconds for the scorer).
 

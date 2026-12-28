@@ -127,3 +127,7 @@ loop.ps1
 
 # Laptop worker secrets
 deploy/laptop/worker.env
+
+# MSK CHORD is CC BY-NC-ND 4.0. Patient-level files stay local; only totals are tracked.
+validation_results/msk_chord_*.json
+!validation_results/msk_chord_scored_metrics.json
