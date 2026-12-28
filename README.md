@@ -4,11 +4,11 @@ Open-source drug evidence matching for sequencing labs and oncologists.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/immortal71/openoncology/ci.yml?branch=main&style=flat&label=CI)](https://github.com/immortal71/openoncology/actions/workflows/ci.yml) ![Backend coverage >= 52%](https://img.shields.io/badge/coverage-%E2%89%A552%25-0F6E56?style=flat) [![MIT License](https://img.shields.io/badge/License-MIT-0F6E56?style=flat)](https://github.com/immortal71/openoncology/blob/main/LICENSE)
 
-[Open the site](https://oncopurpose.com) · [Benchmark cases](https://immortal71.github.io/openoncology/) · [Documentation](docs/README.md) · [Papers](#papers) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
+[Open the site](https://oncopurpose.com) · [Example case](https://oncopurpose.com/results/demo-nsclc-kras-g12c) · [Evaluation and limits](#evaluation) · [Documentation](docs/README.md) · [Papers](#papers) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
 
-OpenOncology assembles a ranked drug shortlist and evidence annotations from tumor genomic findings. The initial focus is sequencing labs that need oncology interpretation support; hospitals without molecular tumor boards come next.
+OpenOncology takes a tumor's mutations and lists drugs to consider, with the evidence for each one and what is missing. An oncologist must review the output. The initial focus is sequencing labs that need oncology interpretation support; hospitals without molecular tumor boards come next.
 
-The repository is a research prototype. Results require oncologist review. The [current product scope](docs/PRODUCT_SCOPE.md) explains what works today and what remains in development.
+This is a research prototype with no hospital deployments. The [current product scope](docs/PRODUCT_SCOPE.md) explains what works today and what remains in development.
 
 ## Papers
 
@@ -38,7 +38,7 @@ The prototype accepts genomic files including VCF. A complete lab integration re
 
 ## Evaluation
 
-The saved MSK CHORD experiment contains 2,505 selected patients:
+The saved MSK CHORD experiment contains 2,505 selected past patients. Read the numbers with two limits: the treatment each patient received chose which mutation was tested, and the run used a separate evidence lookup, not the full app.
 
 | Measure | Result |
 | --- | ---: |
@@ -46,7 +46,7 @@ The saved MSK CHORD experiment contains 2,505 selected patients:
 | Exact received drug in the top three, all selected patients | 2,094 / 2,505 (83.6%) |
 | Exact received drug in the top three, patients with a prediction | 2,094 / 2,466 (84.9%) |
 
-[Protocol, baseline and limitations](docs/BENCHMARK.md#msk-chord-evidence-lookup-benchmark) · [Historical evaluations](docs/RESEARCH.md)
+[Protocol, baseline and limitations](docs/BENCHMARK.md#msk-chord-evidence-lookup-benchmark) · [Browse cases from the run](https://immortal71.github.io/openoncology/) · [Historical evaluations](docs/RESEARCH.md)
 
 ## Run locally
 
@@ -80,10 +80,6 @@ The stack uses Next.js, FastAPI, Celery, PostgreSQL, MinIO and Nextflow. Start w
 
 [Report an issue](https://github.com/immortal71/openoncology/issues) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
 
-> **A note on interface updates**
->
-> We regularly try new layouts and workflows to make OpenOncology easier to use. The website, screenshots and README visuals may temporarily differ: sometimes a frontend change ships before its documentation, and sometimes a design preview appears here before it reaches the app. Sorry for any confusion while we bring them into sync.
->
-> We aim to update feature documentation alongside the code and label planned features clearly. If you notice a mismatch or prefer one interface over another, [email us at aashish@oncopurpose.com](mailto:aashish@oncopurpose.com). Tell us which version you saw and what would make it easier to use.
+Maintained by [immortal71](https://github.com/immortal71). If the docs and the app disagree, [email aashish@oncopurpose.com](mailto:aashish@oncopurpose.com).
 
 Backend coverage gate: **≥52%**. Evidence databases have separate access and licensing terms. Clinical deployment requires site validation and an appropriate regulatory assessment.
