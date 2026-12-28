@@ -213,11 +213,11 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                 Tumor mutations, matched to cancer drug evidence.
               </h1>
               <p data-hero-in className="mt-6 max-w-[32rem] text-pretty text-[17px] leading-[1.55] text-[#4A4652] lg:text-[18px] lg:leading-[28px]">
-                Sequencing labs and oncology teams can review ranked drug candidates alongside the evidence and gaps behind each match.
+                OpenOncology reads a tumor's mutations and lists drugs to consider, with the evidence for each one and what is missing. An oncologist must review the output.
               </p>
               <div data-hero-in className="mt-14 flex flex-wrap items-center gap-x-7 gap-y-3">
-                <Link href={data.demoHref} className={primaryBtn}>
-                  Submit case files
+                <Link href={data.shot.caseHref} className={primaryBtn}>
+                  See the example case
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 <a href={METHODS_URL} target="_blank" rel="noreferrer" className={textLink}>
