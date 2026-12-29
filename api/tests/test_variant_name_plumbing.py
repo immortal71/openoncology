@@ -177,3 +177,38 @@ def test_compound_resistance_needs_both_variants():
     )
     assert resistant == []
     assert len(kept) == 1
+
+
+class TestExon20InsertionAlias:
+    """A report writes "Exon 20 insertion"; the curated entry is keyed EXON20INS.
+
+    Without the alias the string normalises to "exon20insertion", misses the
+    curated entry and is answered by the dump-derived table, which still lists
+    mobocertinib (withdrawn 2023) and holds neither sunvozertinib nor the
+    resistance flags for the classical EGFR TKIs.
+    """
+
+    @pytest.mark.parametrize(
+        "written",
+        ["Exon 20 insertion", "exon 20 ins", "EXON20INS", "ex20ins", "Exon 20 Insertion"],
+    )
+    def test_egfr_exon20_wordings_reach_the_curated_entry(self, written):
+        from services.oncokb_evidence import _get_all_drugs_for_variant_internal
+
+        drugs, _ = _get_all_drugs_for_variant_internal("EGFR", written)
+        assert drugs.get("sunvozertinib") == "LEVEL_1"
+        assert drugs.get("amivantamab") == "LEVEL_1"
+        assert drugs.get("osimertinib") == "LEVEL_R1"
+        assert "mobocertinib" not in drugs
+
+    def test_erbb2_exon20_wording_reaches_the_curated_entry(self):
+        from services.oncokb_evidence import _get_all_drugs_for_variant_internal
+
+        drugs, _ = _get_all_drugs_for_variant_internal("ERBB2", "Exon 20 insertion")
+        assert drugs.get("trastuzumab deruxtecan") == "LEVEL_1"
+
+    def test_no_withdrawn_drug_in_any_curated_entry(self):
+        from services.oncokb_evidence import _LEVEL_TABLE
+
+        for key, entry in _LEVEL_TABLE.items():
+            assert "mobocertinib" not in entry, key

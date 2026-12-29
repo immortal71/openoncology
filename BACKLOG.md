@@ -120,10 +120,10 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 
 ## Needs human decision
 
-### OO-52: EGFR EXON20INS carries mobocertinib, which CLAUDE.md says must not be listed
-- **Why**: With the variant name reaching the evidence lookup (fix/variant-name-loss), EGFR exon 20 insertion now answers from its own table entry instead of the exon 19 deletion entry. That entry is `{"amivantamab": "LEVEL_1", "mobocertinib": "LEVEL_1"}`, so grading case C03 lists amivantamab and mobocertinib. CLAUDE.md states plainly that withdrawn drugs (mobocertinib is named) must not be in `_LEVEL_TABLE`. The entry predates this branch; the name fix only made it reachable.
-- **Decision**: whether to drop mobocertinib from `("EGFR", "EXON20INS")` in `api/services/oncokb_evidence.py`, and whether any other withdrawn drug sits in the table (infigratinib for FGFR2 and copanlisib for PIK3CA were both flagged in the 28 Dec grading notes and are still listed).
-- **Not done**: no evidence entry was added, removed or relevelled on this branch.
+### OO-52: withdrawn drugs in the evidence tables
+- **Why**: Grading case C03 (EGFR exon 20 insertion) listed mobocertinib, withdrawn by Takeda in November 2023 after EXHUME-1 missed its endpoint. Two separate causes, both now fixed on `fix/variant-name-loss`. First, "Exon 20 insertion" as a report writes it normalised to `exon20insertion`, which no alias mapped, so it missed the curated `("EGFR", "EXON20INS")` entry and was answered by the OncoKB dump instead; the dump's `("EGFR", "EXON20INSERTION")` entry is `{"amivantamab": "LEVEL_1", "mobocertinib": "LEVEL_1"}`. The curated entry never held mobocertinib. Second, nothing stopped the dump reintroducing a withdrawn drug, so `_merge_level_tables` now filters `_WITHDRAWN_DRUGS` out of every table it builds.
+- **Decision**: whether infigratinib (`("FGFR2", "FUSION")`, `("FGFR3", "FUSION")`, `("FGFR1", "AMPLIFICATION")`) and copanlisib (three PIK3CA entries) should join `_WITHDRAWN_DRUGS`. Both were curated deliberately, and the infigratinib entry is annotated as a US commercial withdrawal rather than a safety or efficacy one, so each is a medical call rather than a rule to enforce.
+- **Not done**: no evidence entry was added, removed or relevelled, and no drug other than mobocertinib is filtered.
 - **Risk**: scientific
 
 ### OO-53: Dacomitinib survives EGFR T790M with C797S
