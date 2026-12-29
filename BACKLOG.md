@@ -120,6 +120,17 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 
 ## Needs human decision
 
+### OO-52: EGFR EXON20INS carries mobocertinib, which CLAUDE.md says must not be listed
+- **Why**: With the variant name reaching the evidence lookup (fix/variant-name-loss), EGFR exon 20 insertion now answers from its own table entry instead of the exon 19 deletion entry. That entry is `{"amivantamab": "LEVEL_1", "mobocertinib": "LEVEL_1"}`, so grading case C03 lists amivantamab and mobocertinib. CLAUDE.md states plainly that withdrawn drugs (mobocertinib is named) must not be in `_LEVEL_TABLE`. The entry predates this branch; the name fix only made it reachable.
+- **Decision**: whether to drop mobocertinib from `("EGFR", "EXON20INS")` in `api/services/oncokb_evidence.py`, and whether any other withdrawn drug sits in the table (infigratinib for FGFR2 and copanlisib for PIK3CA were both flagged in the 28 Dec grading notes and are still listed).
+- **Not done**: no evidence entry was added, removed or relevelled on this branch.
+- **Risk**: scientific
+
+### OO-53: Dacomitinib survives EGFR T790M with C797S
+- **Why**: The compound-resistance table now reaches the app from the patient's own variant list, so osimertinib, erlotinib, gefitinib and afatinib are withheld as resistant for C02. Dacomitinib is a second-generation EGFR TKI and has no entry in `_COMPOUND_RESISTANCE_TABLE`, so it is the single remaining candidate for that patient.
+- **Decision**: whether dacomitinib (and any other EGFR TKI absent from the table) belongs in the T790M+C797S resistance set. That is a new medical fact and was not added here.
+- **Risk**: scientific
+
 ### OO-48: Live reviewer deployment withholds rankings for small, unannotated-by-us VCFs
 - **Why**: Live smoke test on 2026-12-06 against the Render free deployment. Intake accepts uploads. `samples/egfr_t790m_demo.vcf` (2 variants, pre-annotated, DP 133-155) still ends as `failed` with `recommendation_state` `withheld_qc` and `qc_verdict` WARN. `qc_allows_recommendations` in `api/services/sample_qc.py` returns true only for PASS, so any WARN withholds. Four warnings fired: the "annotation was not performed by OpenOncology" notice, a moderate FFPE signal (reported twice) and the called-loci-only depth caveat. A reviewer therefore sees no ranking for a realistic sample.
 - **Decision for the QC owner (cofounder)**: whether WARN should withhold, whether the annotation notice and the called-loci depth caveat should raise the verdict at all, and whether reviewers should see rankings marked provisional. Do not change thresholds without that decision.
