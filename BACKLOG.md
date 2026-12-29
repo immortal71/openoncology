@@ -120,6 +120,17 @@ The four review perspectives inform different decisions. The YC reviewer asks wh
 
 ## Needs human decision
 
+### OO-52: withdrawn drugs in the evidence tables
+- **Why**: Grading case C03 (EGFR exon 20 insertion) listed mobocertinib, withdrawn by Takeda in November 2023 after EXHUME-1 missed its endpoint. Two separate causes, both now fixed on `fix/variant-name-loss`. First, "Exon 20 insertion" as a report writes it normalised to `exon20insertion`, which no alias mapped, so it missed the curated `("EGFR", "EXON20INS")` entry and was answered by the OncoKB dump instead; the dump's `("EGFR", "EXON20INSERTION")` entry is `{"amivantamab": "LEVEL_1", "mobocertinib": "LEVEL_1"}`. The curated entry never held mobocertinib. Second, nothing stopped the dump reintroducing a withdrawn drug, so `_merge_level_tables` now filters `_WITHDRAWN_DRUGS` out of every table it builds.
+- **Decision**: whether infigratinib (`("FGFR2", "FUSION")`, `("FGFR3", "FUSION")`, `("FGFR1", "AMPLIFICATION")`) and copanlisib (three PIK3CA entries) should join `_WITHDRAWN_DRUGS`. Both were curated deliberately, and the infigratinib entry is annotated as a US commercial withdrawal rather than a safety or efficacy one, so each is a medical call rather than a rule to enforce.
+- **Not done**: no evidence entry was added, removed or relevelled, and no drug other than mobocertinib is filtered.
+- **Risk**: scientific
+
+### OO-53: Dacomitinib survives EGFR T790M with C797S
+- **Why**: The compound-resistance table now reaches the app from the patient's own variant list, so osimertinib, erlotinib, gefitinib and afatinib are withheld as resistant for C02. Dacomitinib is a second-generation EGFR TKI and has no entry in `_COMPOUND_RESISTANCE_TABLE`, so it is the single remaining candidate for that patient.
+- **Decision**: whether dacomitinib (and any other EGFR TKI absent from the table) belongs in the T790M+C797S resistance set. That is a new medical fact and was not added here.
+- **Risk**: scientific
+
 ### OO-48: Live reviewer deployment withholds rankings for small, unannotated-by-us VCFs
 - **Why**: Live smoke test on 2026-12-06 against the Render free deployment. Intake accepts uploads. `samples/egfr_t790m_demo.vcf` (2 variants, pre-annotated, DP 133-155) still ends as `failed` with `recommendation_state` `withheld_qc` and `qc_verdict` WARN. `qc_allows_recommendations` in `api/services/sample_qc.py` returns true only for PASS, so any WARN withholds. Four warnings fired: the "annotation was not performed by OpenOncology" notice, a moderate FFPE signal (reported twice) and the called-loci-only depth caveat. A reviewer therefore sees no ranking for a realistic sample.
 - **Decision for the QC owner (cofounder)**: whether WARN should withhold, whether the annotation notice and the called-loci depth caveat should raise the verdict at all, and whether reviewers should see rankings marked provisional. Do not change thresholds without that decision.

@@ -1928,6 +1928,30 @@ def _load_civic_supplement(path: Optional[Path] = None) -> dict[tuple[str, str],
     return table
 
 
+# Drugs pulled from the market. The repository rules state plainly that a
+# withdrawn drug must not be in the level table, and the curated entries
+# respect that. The OncoKB dump does not: it still carries
+# ("EGFR", "EXON20INSERTION") with
+# mobocertinib at LEVEL_1, withdrawn by Takeda in November 2023 after EXHUME-1
+# missed its endpoint. Every path that fills the table from a file merges
+# through _merge_level_tables, so the rule is enforced there rather than in
+# each caller, and a later refresh of the dump cannot put the drug back.
+#
+# Only drugs withdrawn for lack of benefit or for safety belong here. A drug
+# withdrawn in one country for commercial reasons is a different question and
+# is left to a human: see BACKLOG.md OO-52.
+_WITHDRAWN_DRUGS: frozenset[str] = frozenset({"mobocertinib"})
+
+
+def _drop_withdrawn(drugs: dict[str, str]) -> dict[str, str]:
+    """Return `drugs` without any entry in _WITHDRAWN_DRUGS."""
+    return {
+        name: level
+        for name, level in drugs.items()
+        if name.strip().lower() not in _WITHDRAWN_DRUGS
+    }
+
+
 def _merge_level_tables(
     base: dict[tuple[str, str], dict[str, str]],
     incoming: dict[tuple[str, str], dict[str, str]],
@@ -1949,14 +1973,16 @@ def _merge_level_tables(
     one merged on top, so identical data produced different recommendations
     depending on the age of a file. That is not a property of the evidence.
     """
-    merged: dict[tuple[str, str], dict[str, str]] = {k: dict(v) for k, v in base.items()}
+    merged: dict[tuple[str, str], dict[str, str]] = {
+        k: _drop_withdrawn(v) for k, v in base.items()
+    }
     for key, incoming_drugs in incoming.items():
         if not incoming_drugs:
             merged[key] = {}
             continue
         if key not in merged:
             merged[key] = {}
-        merged[key].update(incoming_drugs)
+        merged[key].update(_drop_withdrawn(incoming_drugs))
     return merged
 
 
@@ -2210,6 +2236,18 @@ _ALTERATION_ALIASES: dict[str, str] = {
     # exon 19 aliases (EGFR)
     "ex19del": "exon19del",
     "exon19": "exon19del",
+    # exon 20 insertion aliases (EGFR, ERBB2)
+    # "Exon 20 insertion" is how a report writes it, and without these it
+    # normalises to "exon20insertion", misses the curated entry, and is
+    # answered by the dump-derived table instead. That table still lists
+    # mobocertinib, withdrawn in 2023, and holds neither sunvozertinib nor
+    # the resistance flags for the classical TKIs.
+    "exon20insertion": "exon20ins",
+    "exon20insertions": "exon20ins",
+    "ex20ins": "exon20ins",
+    "ex20insertion": "exon20ins",
+    "exon20": "exon20ins",
+    "exon20insertionmutation": "exon20ins",
     # Hyphenated names lose their hyphen during normalisation — restore via alias
     # (normalise_alteration strips '-' so "BCR-ABL1" → "bcrabl1" etc.)
     "bcrabl1": "bcr-abl1",
@@ -3696,6 +3734,19 @@ def _get_all_drugs_for_variant_internal(
     gene_upper = _normalise_gene(gene)
     alt_norm = _normalise_alteration(alteration).upper()
 
+    # A variant with no name is not a variant with no evidence: it is a
+    # question that was never asked. The substring fallback below treats the
+    # empty string as a substring of every stored key, so a blank alteration
+    # used to come back with whichever entry for this gene happened to be
+    # stored first, and an EGFR exon 20 insertion was answered with the drugs
+    # for an exon 19 deletion. Refuse the lookup instead.
+    if not alt_norm:
+        logger.warning(
+            "[OncoKB] blank alteration for %s; returning no drugs rather than "
+            "the gene's first stored entry", gene_upper,
+        )
+        return {}, set()
+
     # ── Compound variant handling (e.g. "T790M+C797S") ────────────────────
     if "+" in alt_norm:
         parts = [p.strip() for p in alt_norm.split("+") if p.strip()]
@@ -3812,6 +3863,9 @@ def get_all_drugs_for_variant_live(
     Use this function in benchmarks, demo scripts, and any offline analysis
     that should reflect live-API performance when a token is available.
     """
+    if not _normalise_alteration(alteration):
+        return {}
+
     token = _get_oncokb_token()
 
     def _merge_live_with_static_safety(live: dict[str, str]) -> dict[str, str]:
