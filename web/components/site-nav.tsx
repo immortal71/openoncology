@@ -23,8 +23,6 @@ const NAV_LINKS = [
 
 const ATLAS_LINKS = [
   { href: "#how-it-works", label: "How it works", external: false },
-  { href: "#labs", label: "For labs", external: false },
-  { href: "#hospitals", label: "For hospitals", external: false },
   { href: METHODS_URL, label: "Methods", external: true },
   { href: GITHUB_URL, label: "GitHub", external: true },
 ];
@@ -111,16 +109,7 @@ export function SiteNav() {
               <a href="#how-it-works" className={link}>
                 How it works
               </a>
-              {atlas ? (
-                <>
-                  <a href="#labs" className={link}>
-                    For labs
-                  </a>
-                  <a href="#hospitals" className={link}>
-                    For hospitals
-                  </a>
-                </>
-              ) : (
+              {atlas ? null : (
                 <a href="#evidence" className={link}>
                   Evidence
                 </a>

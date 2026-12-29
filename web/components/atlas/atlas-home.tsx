@@ -159,10 +159,10 @@ function Ladder({ mark, used: raw, shot }: { mark: AtlasData["ladder"]; used: st
 }
 
 const FAQ = [
-  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centres on the first targetable mutation. It doesn't replace OncoKB." },
+  { q: "How is this different from checking OncoKB directly?", a: "OncoKB is one of its sources. OpenOncology adds other sources, ranks the drugs it finds for the case, and records what the result does not include. The candidate search currently centers on the first targetable mutation. It doesn't replace OncoKB." },
   { q: "What does the evidence score mean?", a: "A weighted combination of the evidence found for a drug, used to rank candidates within one case. It is not a probability that a patient will respond." },
   { q: "Is this clinical advice?", a: "No. OpenOncology is a research prototype. Every result needs independent review by a licensed oncologist before any treatment decision." },
-  { q: "Can we use it today?", a: "The code is open source; a hosted workspace is planned and there are no hospital deployments yet. The featured case is an example, not a real patient." },
+  { q: "Can we use it today?", a: "You can run the open-source code yourself. Case submission on this site is limited to invited reviewers. A full hosted workspace is planned, and there are no hospital deployments yet. The featured case is an example, not a real patient." },
 ];
 
 export function AtlasHome({ data }: { data: AtlasData }) {
@@ -183,7 +183,10 @@ export function AtlasHome({ data }: { data: AtlasData }) {
           type: "lines",
           mask: "lines",
           autoSplit: true,
-          onSplit: (self) => gsap.from(self.lines, { yPercent: 105, duration: 1.1, ease: "power4.out", stagger: 0.08 }),
+          onSplit: (self) => {
+            gsap.set(self.masks, { paddingBottom: "0.14em", marginBottom: "-0.14em" });
+            return gsap.from(self.lines, { yPercent: 120, duration: 1.1, ease: "power4.out", stagger: 0.08 });
+          },
         });
         gsap.from("[data-hero-in]", { y: 14, opacity: 0, duration: 0.8, ease: "power3.out", stagger: 0.07, delay: 0.35 });
         gsap.from("[data-art]", { opacity: 0, duration: 1.6, ease: "power2.out", delay: 0.1 });
@@ -210,11 +213,11 @@ export function AtlasHome({ data }: { data: AtlasData }) {
                 Tumor mutations, matched to cancer drug evidence.
               </h1>
               <p data-hero-in className="mt-6 max-w-[32rem] text-pretty text-[17px] leading-[1.55] text-[#4A4652] lg:text-[18px] lg:leading-[28px]">
-                Sequencing labs and oncology teams can review ranked drug candidates alongside the evidence and gaps behind each match.
+                OpenOncology reads a tumor's mutations and lists drugs to consider, with the evidence for each one and what is missing. An oncologist must review the output.
               </p>
               <div data-hero-in className="mt-14 flex flex-wrap items-center gap-x-7 gap-y-3">
-                <Link href={data.demoHref} className={primaryBtn}>
-                  Submit case files
+                <Link href={data.shot.caseHref} className={primaryBtn}>
+                  See the example case
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 <a href={METHODS_URL} target="_blank" rel="noreferrer" className={textLink}>
@@ -256,7 +259,7 @@ export function AtlasHome({ data }: { data: AtlasData }) {
           <div className={wrap}>
             <div className="grid items-center gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
               <div className="max-w-[390px]">
-                <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Why did Sotorasib rank first?</h2>
+                <h2 id="proof-title" className="text-[32px] font-semibold leading-[1.12] tracking-[-0.03em] text-[#24212B]">Two drugs rank almost level.</h2>
                 <p className="mt-5 text-[16px] leading-7 text-[#625E68]">In this KRAS G12C case, two candidates rank closely. Select a candidate to compare the evidence shown for each.</p>
                 <Link href={data.shot.caseHref} className="mt-4 inline-block text-sm font-medium text-[#5B4381] underline underline-offset-4">Explore the case →</Link>
                 <ProofEvidence data={data.shot} id={proofId} />
@@ -409,13 +412,12 @@ export function AtlasHome({ data }: { data: AtlasData }) {
 
       <footer className="border-t border-[#E2DEE6] text-[#24212B]">
         <div className={`${wrap} grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:gap-6`}>
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-8">
             <p className="text-[15px] font-semibold">OpenOncology</p>
             <p className="mt-3 max-w-[22rem] text-[13.5px] leading-relaxed text-[#625E68]">Open-source tumor evidence matching for sequencing labs and hospital oncology teams.</p>
           </div>
           {[
             { h: "Product", l: [["Submit with an invite code", data.demoHref, false], ["How it works", "#how-it-works", false]] },
-            { h: "Audiences", l: [["For sequencing labs", "#labs", false], ["For hospital teams", "#hospitals", false]] },
             { h: "Methods & source", l: [["Methods", METHODS_URL, true], ["GitHub", REPO_URL, true], ["Report an issue", `${REPO_URL}/issues`, true], ["MIT license", `${REPO_URL}/blob/main/LICENSE`, true]] },
           ].map((g) => (
             <div key={g.h} className="lg:col-span-2">

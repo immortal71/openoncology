@@ -56,7 +56,7 @@ function DemoAnalysis() {
       <h1 className={`mt-2 text-[22px] font-semibold ${ink}`} aria-live="polite">
         {DEMO_STEPS[step]}…
       </h1>
-      <p className={`mt-2 text-[14px] leading-[21px] ${muted}`}>No files were analyzed — this walks through the demo case already built into the Evidence Atlas.</p>
+      <p className={`mt-2 text-[14px] leading-[21px] ${muted}`}>No files were analyzed. This walks through the example case built into the site.</p>
     </Rise>
   );
 }

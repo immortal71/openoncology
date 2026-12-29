@@ -162,6 +162,7 @@ export default function ResultsPage(props: { params: Promise<{ id: string }> }) 
 					<p className="mt-2 text-[14px] text-[#9E4A3A]">
 						{(error as Error | undefined)?.message || "Submission not found or access denied."}
 					</p>
+					<Link href="/" className="mt-4 inline-block text-[14px] font-medium underline underline-offset-4">Back to home</Link>
 				</div>
 			</main>
 		);

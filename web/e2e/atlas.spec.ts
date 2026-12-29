@@ -35,7 +35,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const report = await ready;
     expect(report.suggestedFilename()).toBe("demo-nsclc-kras-g12c-kras-g12c-adagrasib-evidence-review.pdf");
     await report.saveAs(testInfo.outputPath("selected-candidate.pdf"));
-    await page.getByRole("link", { name: /Evidence Atlas/ }).click();
+    await page.getByRole("link", { name: /OpenOncology home/ }).click();
     await expect(page).toHaveURL(/\/atlas$/);
   });
 }
